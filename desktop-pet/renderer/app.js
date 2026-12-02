@@ -22,7 +22,6 @@
   var roomModal = $('#roomModal');
   var petModal = $('#petModal');
   var toastEl = $('#toast');
-  var flashEl = $('#flash');
 
   var state = {
     me: { id: 'me', name: '지혜', species: 'cat' },
@@ -321,9 +320,10 @@
     v.bubble.classList.toggle('dense', !opts.emoji && text.length > 60);
     v.bubble.classList.toggle('from-other', !!opts.other);
     v.bubble.classList.add('on');
-    v.bubble.classList.remove('shine');
+    // 팝·반짝임을 메시지마다 다시 처음부터 재생한다.
+    v.bubble.classList.remove('pop', 'shine');
     void v.bubble.offsetWidth;
-    v.bubble.classList.add('shine');
+    v.bubble.classList.add('pop', 'shine');
     clampBubble(v);
 
     state.talkUntil[id] = performance.now() + (opts.emoji ? 500 : Math.min(2600, 700 + text.length * 55));
@@ -382,16 +382,20 @@
   function jump(id) {
     var v = views.get(id);
     if (!v) return;
-    v.el.classList.remove('jump');
+    v.el.classList.remove('jump', 'nudge');
     void v.el.offsetWidth;
     v.el.classList.add('jump');
     setTimeout(function () { v.el.classList.remove('jump'); }, 700);
   }
 
-  function flashScreen() {
-    flashEl.classList.remove('on');
-    void flashEl.offsetWidth;
-    flashEl.classList.add('on');
+  // 새 메시지를 받으면 캐릭터만 살짝 들썩인다(창 테두리가 아니라 캐릭터 안에서만).
+  function nudge(id) {
+    var v = views.get(id);
+    if (!v) return;
+    v.el.classList.remove('jump', 'nudge');
+    void v.el.offsetWidth;
+    v.el.classList.add('nudge');
+    setTimeout(function () { v.el.classList.remove('nudge'); }, 560);
   }
 
   /* ---------------- 대화 ---------------- */
@@ -450,7 +454,7 @@
     addMessage(msg, mine);
     showBubble(msg.from, msg.text, { other: !mine });
     if (!mine) {
-      flashScreen();
+      nudge(msg.from);
       if (api && api.incoming) api.incoming();
     }
   }
@@ -499,7 +503,6 @@
     spawnFx(react.from, react.emoji);
     var v = views.get(react.from);
     if (v) v.anim.happyUntil = performance.now() + 1400;
-    flashScreen();
     if (api && api.incoming) api.incoming();
   }
 
@@ -705,6 +708,7 @@
   }
 
   function openCtxMenu(x, y) {
+    refreshMonitorLabel();
     ctxMenu.classList.add('open');
     ctxMenu.setAttribute('aria-hidden', 'false');
     var w = ctxMenu.offsetWidth || 140;
@@ -721,13 +725,35 @@
   }
 
   function focusInput() {
-    if (api && api.focusDone) api.focusDone();
     input.focus();
     input.select();
     var dock = $('#dock');
     dock.classList.remove('pulse');
     void dock.offsetWidth;
     dock.classList.add('pulse');
+  }
+
+  /* ---------------- 모니터 이동 (듀얼 모니터) ---------------- */
+
+  function refreshMonitorLabel() {
+    var btn = $('#ctxMonitor');
+    if (!btn) return;
+    if (!api || !api.getDisplays) { btn.textContent = '🖥️ 다른 모니터로 옮기기'; return; }
+    Promise.resolve(api.getDisplays()).then(function (info) {
+      if (!info) return;
+      if (!info.canMove) { btn.textContent = '🖥️ 모니터 1개 (옮길 곳 없음)'; return; }
+      var next = info.next || info.current;
+      btn.textContent = '🖥️ 모니터 ' + (next ? next.index : 1) + '로 옮기기';
+    }).catch(function () {});
+  }
+
+  function moveToNextMonitor() {
+    if (!api || !api.cycleDisplay) { toast('앱에서만 모니터를 옮길 수 있어요'); return; }
+    Promise.resolve(api.cycleDisplay()).then(function (res) {
+      if (!res) { toast('모니터 정보를 읽지 못했어요'); return; }
+      if (!res.ok || res.count < 2) { toast('모니터가 1개뿐이라 옮길 곳이 없어요'); return; }
+      if (res.display) toast('🖥️ ' + res.display.label + ' 화면으로 옮겼어요');
+    }).catch(function () { toast('모니터를 옮기지 못했어요'); });
   }
 
   function changeSpecies(key) {
@@ -814,6 +840,7 @@
     else if (act === 'pets') openPanel('pets');
     else if (act === 'room') openPanel('room');
     else if (act === 'history') openPanel('history');
+    else if (act === 'monitor') moveToNextMonitor();
   });
 
   $('#createRoom').addEventListener('click', function () {

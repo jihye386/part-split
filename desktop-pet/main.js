@@ -33,10 +33,59 @@ function saveSettings(patch) {
   return merged;
 }
 
+/* ---- 모니터(디스플레이) ----
+   듀얼 모니터에서 캐릭터를 어느 화면에 띄울지 고를 수 있다.
+   선택한 displayId는 settings.json에 남겨 다음 실행에도 그 모니터에 뜬다. */
+
+function displayList() {
+  const primary = screen.getPrimaryDisplay();
+  // 왼쪽 → 오른쪽, 위 → 아래 순서로 "모니터 1, 2, ..."를 정해 순환이 예측 가능하게.
+  return screen.getAllDisplays()
+    .slice()
+    .sort((a, b) => (a.bounds.x - b.bounds.x) || (a.bounds.y - b.bounds.y))
+    .map((d, i) => ({
+      id: d.id,
+      index: i + 1,
+      label: (d.label && String(d.label).trim()) || ('모니터 ' + (i + 1)),
+      width: d.bounds.width,
+      height: d.bounds.height,
+      primary: !!primary && String(primary.id) === String(d.id),
+      workArea: d.workArea
+    }));
+}
+
+function findDisplay(id) {
+  if (id === undefined || id === null) return null;
+  return displayList().find((d) => String(d.id) === String(id)) || null;
+}
+
+// 저장된 모니터가 없거나 이미 분리됐으면 주 모니터로 폴백.
+function targetDisplay() {
+  const list = displayList();
+  const saved = findDisplay(loadSettings().displayId);
+  return saved || list.find((d) => d.primary) || list[0] || null;
+}
+
+function displayInfo() {
+  const list = displayList();
+  const cur = targetDisplay();
+  const ci = cur ? list.findIndex((d) => String(d.id) === String(cur.id)) : 0;
+  const next = list.length ? list[(Math.max(0, ci) + 1) % list.length] : null;
+  const pick = (d) => d && ({ id: d.id, index: d.index, label: d.label, width: d.width, height: d.height, primary: d.primary });
+  return {
+    count: list.length,
+    canMove: list.length > 1,
+    current: pick(cur),
+    next: pick(next),
+    displays: list.map(pick)
+  };
+}
+
 function placeWindow() {
   if (!win) return;
-  // 작업표시줄 전체 가로 폭을 쓰고, 높이는 말풍선+입력바가 들어가는 만큼만.
-  const wa = screen.getPrimaryDisplay().workArea;
+  // 고른 모니터의 작업표시줄 전체 가로 폭을 쓰고, 높이는 말풍선+입력바가 들어가는 만큼만.
+  const d = targetDisplay();
+  const wa = d ? d.workArea : screen.getPrimaryDisplay().workArea;
   win.setBounds({
     x: Math.round(wa.x),
     y: Math.round(wa.y + wa.height - WIN_H),
@@ -45,8 +94,41 @@ function placeWindow() {
   });
 }
 
+function moveToDisplay(display) {
+  if (!win || !display) return { ok: false, count: displayList().length };
+  saveSettings({ displayId: display.id });
+  placeWindow();
+  updateTrayMenu();
+  sendToRenderer('pet:display-changed', {
+    id: display.id, index: display.index, label: display.label, count: displayList().length
+  });
+  return {
+    ok: true,
+    count: displayList().length,
+    display: { id: display.id, index: display.index, label: display.label }
+  };
+}
+
+// 다음 모니터로 한 번에 이동(모니터 순환). 모니터가 1개면 아무것도 하지 않는다.
+function cycleDisplay() {
+  const list = displayList();
+  if (!win || list.length < 2) {
+    return { ok: false, reason: 'single', count: list.length };
+  }
+  const cur = targetDisplay();
+  const ci = cur ? list.findIndex((d) => String(d.id) === String(cur.id)) : 0;
+  return moveToDisplay(list[(Math.max(0, ci) + 1) % list.length]);
+}
+
+function selectDisplay(id) {
+  const d = findDisplay(id);
+  if (!d) return { ok: false, reason: 'missing', count: displayList().length };
+  return moveToDisplay(d);
+}
+
 function createWindow() {
-  const wa = screen.getPrimaryDisplay().workArea;
+  const start = targetDisplay();
+  const wa = start ? start.workArea : screen.getPrimaryDisplay().workArea;
   // Windows 투명 오버레이: 사각 테두리·그림자·둥근 모서리가 잠깐이라도 그려지지 않도록
   // 프레임/DWM 장식과 배경을 전부 끈 상태로 만든 뒤, 첫 페인트가 준비되면 보여 준다.
   win = new BrowserWindow({
@@ -124,7 +206,25 @@ function showWindow(focusInput) {
   if (focusInput) {
     sendToRenderer('pet:focus-input');
   }
-  updateTrayMenu(Date.now());
+  updateTrayMenu();
+}
+
+function monitorMenuItems() {
+  const info = displayInfo();
+  if (!info.canMove) {
+    return [{ label: '🖥️ 모니터 1개 — 옮길 곳이 없어요', enabled: false }];
+  }
+  const items = [{ label: '다음 모니터로 옮기기 →', click: () => cycleDisplay() }];
+  items.push({ type: 'separator' });
+  info.displays.forEach((d) => {
+    items.push({
+      label: '모니터 ' + d.index + ' — ' + d.width + '×' + d.height + (d.primary ? ' (주)' : ''),
+      type: 'radio',
+      checked: !!info.current && String(info.current.id) === String(d.id),
+      click: () => selectDisplay(d.id)
+    });
+  });
+  return items;
 }
 
 function updateTrayMenu() {
@@ -136,6 +236,7 @@ function updateTrayMenu() {
     { type: 'separator' },
     { label: '방 정보', click: () => { showWindow(false); sendToRenderer('pet:show-room'); } },
     { label: '캐릭터 바꾸기', click: () => { showWindow(false); sendToRenderer('pet:show-pets'); } },
+    { label: '🖥️ 모니터 옮기기', submenu: monitorMenuItems() },
     { type: 'separator' },
     { label: '종료', click: () => { quitting = true; app.quit(); } }
   ]);
@@ -176,9 +277,14 @@ app.whenReady().then(() => {
     }
   });
 
-  screen.on('display-metrics-changed', placeWindow);
-  screen.on('display-added', placeWindow);
-  screen.on('display-removed', placeWindow);
+  // 모니터 구성이 바뀌면 저장된 모니터가 없을 수 있으니 다시 배치하고 트레이 메뉴를 갱신.
+  const relayout = () => { placeWindow(); updateTrayMenu(); };
+  screen.on('display-metrics-changed', relayout);
+  screen.on('display-added', relayout);
+  screen.on('display-removed', () => {
+    relayout();
+    sendToRenderer('pet:display-changed', displayInfo());
+  });
 });
 
 app.on('will-quit', () => {
@@ -204,11 +310,12 @@ ipcMain.on('pet:save-settings', (_e, patch) => saveSettings(patch));
 ipcMain.on('pet:incoming', () => {
   if (!win) return;
   if (!win.isVisible()) win.showInactive();
-  if (!win.isFocused()) win.flashFrame(true);
+  // 작업표시줄 아이콘이 없는(skipTaskbar) 투명 창이라 창/작업표시줄 깜빡임은 쓰지 않는다.
+  // 새 메시지 알림은 렌더러의 말풍선 팝 + 캐릭터 잔동작이 담당한다.
 });
-ipcMain.on('pet:focus-done', () => {
-  if (win) win.flashFrame(false);
-});
+ipcMain.handle('pet:get-displays', () => displayInfo());
+ipcMain.handle('pet:cycle-display', () => cycleDisplay());
+ipcMain.handle('pet:select-display', (_e, id) => selectDisplay(id));
 ipcMain.on('pet:hide', () => { if (win) win.hide(); });
 ipcMain.on('pet:quit', () => { quitting = true; app.quit(); });
 // 입력 팝오버를 열 때는 키보드 입력을 받을 수 있도록 창을 앞으로 가져온다.
