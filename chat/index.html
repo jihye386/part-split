@@ -936,9 +936,10 @@
 
   /* 말풍선 */
   function placeBubble(a) {
+    const sr = stageEl.getBoundingClientRect();
+
     // 1) 무대 밖으로 나가지 않게 좌우 보정
     const br = a.bubble.getBoundingClientRect();
-    const sr = stageEl.getBoundingClientRect();
     let dx = 0;
     if (br.left < sr.left + 10) dx = (sr.left + 10) - br.left;
     else if (br.right > sr.right - 10) dx = (sr.right - 10) - br.right;
@@ -946,17 +947,23 @@
       const cur = parseFloat(a.bubble.style.getPropertyValue('--shift')) || 0;
       a.bubble.style.setProperty('--shift', (cur + dx) + 'px');
     }
-    // 2) 다른 말풍선과 겹치면 위로 살짝 올리기
+
+    // 2) 다른 말풍선과 겹치면 그 위로 통째로 올려서 쌓기
     const others = Array.from(document.querySelectorAll('.actor .sb.show')).filter((o) => o !== a.bubble);
+    if (!others.length) return;
     for (let i = 0; i < 3; i++) {
       const r = a.bubble.getBoundingClientRect();
-      const clash = others.some((o) => {
-        const q = o.getBoundingClientRect();
-        return !(r.right < q.left - 4 || r.left > q.right + 4 || r.bottom < q.top - 4 || r.top > q.bottom + 4);
-      });
-      if (!clash) break;
-      const lift = (parseFloat(a.bubble.style.getPropertyValue('--lift')) || 0) + 36;
-      a.bubble.style.setProperty('--lift', lift + 'px');
+      let dy = 0;
+      for (let j = 0; j < others.length; j++) {
+        const q = others[j].getBoundingClientRect();
+        const overlapX = !(r.right < q.left - 6 || r.left > q.right + 6);
+        const overlapY = !(r.bottom < q.top - 6 || r.top > q.bottom + 6);
+        if (overlapX && overlapY) dy = Math.max(dy, Math.round(r.bottom - q.top) + 10);
+      }
+      if (!dy) break;
+      if (r.top - dy < sr.top + 8) break;   // 무대 천장에 닿으면 그만
+      const cur = parseFloat(a.bubble.style.getPropertyValue('--lift')) || 0;
+      a.bubble.style.setProperty('--lift', (cur + dy) + 'px');
     }
   }
 
@@ -1061,11 +1068,12 @@
   function addLog(e) {
     if (e.type !== 'sys') clearLogHint();
     const row = document.createElement('div');
+    const hintEl = $('.log-empty', logEl);
 
     if (e.type === 'sys') {
       row.className = 'msg sys';
       row.textContent = e.text;
-      logEl.appendChild(row);
+      if (hintEl) logEl.insertBefore(row, hintEl); else logEl.appendChild(row);
       scrollLog(true);
       return row;
     }
@@ -1114,7 +1122,7 @@
     row.appendChild(body);
 
     const stick = logNearBottom();
-    logEl.appendChild(row);
+    if (hintEl) logEl.insertBefore(row, hintEl); else logEl.appendChild(row);
     scrollLog(stick);
     if (!e.mine) {
       row.classList.add('fresh');
@@ -1314,6 +1322,19 @@
         if (p) { p.x = msg.x; p.y = msg.y; p.seen = Date.now(); setActorPos(from, msg.x, msg.y); }
         break;
       }
+      case 'place': {
+        if (msg.target === state.me.id) {
+          state.slotSet = true;
+          state.me.x = msg.x; state.me.y = msg.y;
+          const me = state.peers.get(state.me.id);
+          if (me) { me.x = msg.x; me.y = msg.y; }
+          setActorPos(state.me.id, msg.x, msg.y);
+        } else {
+          const q = state.peers.get(msg.target);
+          if (q) { q.x = msg.x; q.y = msg.y; setActorPos(msg.target, msg.x, msg.y); }
+        }
+        break;
+      }
       case 'typing': {
         const p = state.peers.get(from);
         if (p) p.seen = Date.now();
@@ -1339,17 +1360,34 @@
   function freeSlot() {
     const used = Array.from(state.peers.values()).filter((p) => typeof p.x === 'number');
     for (const s of SLOTS) {
-      const taken = used.some((p) => Math.abs(p.x - s.x) < 3 && Math.abs(p.y - s.y) < 3);
+      const taken = used.some((p) => Math.abs(p.x - s.x) < 13 && Math.abs(p.y - s.y) < 12);
       if (!taken) return { x: s.x, y: s.y };
     }
     return { x: 20 + rand(60), y: 78 + rand(12) };
+  }
+
+  function slotTaken(x, y, exceptId) {
+    let hit = false;
+    state.peers.forEach((q) => {
+      if (q.id === exceptId || typeof q.x !== 'number') return;
+      if (Math.abs(q.x - x) < 13 && Math.abs(q.y - y) < 12) hit = true;
+    });
+    return hit;
   }
 
   function ensurePeer(p) {
     if (!p || !p.id) return null;
     let cur = state.peers.get(p.id);
     if (!cur) {
-      const slot = (typeof p.x === 'number' && typeof p.y === 'number') ? { x: p.x, y: p.y } : freeSlot();
+      let slot = (typeof p.x === 'number' && typeof p.y === 'number') ? { x: p.x, y: p.y } : freeSlot();
+      // 방장은 자리가 겹치면 빈자리로 옮겨 준다
+      if (state.role === 'host' && slotTaken(slot.x, slot.y, p.id)) {
+        slot = freeSlot();
+        setTimeout(() => {
+          if (!state.joined) return;
+          broadcast({ t: 'place', target: p.id, x: slot.x, y: slot.y });
+        }, 30);
+      }
       cur = { id: p.id, nick: p.nick || '손님', char: p.char || 'bear', x: slot.x, y: slot.y, seen: Date.now() };
       state.peers.set(p.id, cur);
       ensureActor(cur);
