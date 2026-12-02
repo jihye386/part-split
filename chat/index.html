@@ -279,6 +279,11 @@
     border-right:2px solid #f2cdd9; border-bottom:2px solid #f2cdd9; transform:translateX(-50%) rotate(45deg); border-radius:0 0 4px 0;
   }
   .actor .sb.show{opacity:1; transform:translate(calc(-50% + var(--shift,0px)),0) scale(1)}
+  /* 말풍선을 위로 쌓았을 때 머리까지 이어 주는 실 */
+  .actor .sb::before{
+    content:""; position:absolute; left:calc(50% - var(--shift,0px)); bottom:-3px; width:3px;
+    height:var(--lift,0px); transform:translateX(-50%); background:#f3d3dd; border-radius:2px; pointer-events:none;
+  }
   .actor .sb.sys{border-color:#cddfef;color:#23527d;background:#f4fbff}
   .actor .sb.sys::after{background:#f4fbff;border-color:#cddfef}
   .actor .emote{
@@ -1426,6 +1431,7 @@
   }
 
   function showTyping(id, on) {
+    if (!id || id === state.me.id) return;
     const a = actors.get(id);
     if (!a) return;
     a.typing.classList.add('show');
@@ -1759,6 +1765,8 @@
   }
 
   function applyChat(from, m) {
+    const typingActor = actors.get(from);
+    if (typingActor) { typingActor.typing.classList.remove('show'); }
     const p = state.peers.get(from);
     const nick = (p && p.nick) || m.nick || '손님';
     const char = (p && p.char) || m.char || 'bear';
