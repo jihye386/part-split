@@ -1,0 +1,1977 @@
+<!DOCTYPE html>
+<html lang="ko" data-size="normal">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#fdf3ec">
+<title>몽글몽글 채팅방 · 캐릭터로 수다 떠는 라운지</title>
+<meta name="description" content="링크 하나로 만나는 귀여운 캐릭터 채팅방. 설치·가입 없이 닉네임과 캐릭터만 고르면 바로 대화할 수 있어요.">
+<style>
+  :root{
+    --bg1:#fdf3ec; --bg2:#e9f7f1; --bg3:#eef1ff;
+    --panel:#ffffff; --panel-2:#fff8f3; --panel-3:#f6efe9;
+    --ink:#332b31; --ink-soft:#5b5058; --muted:#7d7178;
+    --line:#efe0d6; --line-strong:#e2cfc2;
+    --pink:#f4739a; --pink-deep:#d63c6c; --pink-soft:#ffe2ea;
+    --mint:#4fb391; --mint-deep:#0f7a5c; --mint-soft:#dcf5ea;
+    --sky:#5f9fe0; --sun:#ffcf6b;
+    --ok:#118a63; --warn:#a86200; --danger:#c9333f;
+    --shadow-sm:0 2px 8px rgba(90,60,70,.08);
+    --shadow:0 14px 34px rgba(120,80,95,.14);
+    --shadow-lg:0 24px 60px rgba(120,80,95,.18);
+    --radius:22px;
+    /* 말풍선·로그 글자 크기 (접근성: 3단계) */
+    --bubble:clamp(15px,1.05vw,17px);
+    --chat:clamp(14.5px,1vw,16px);
+    --nick:clamp(12.5px,0.85vw,13.5px);
+    --ui:14px;
+  }
+  html[data-size="large"]{ --bubble:clamp(17px,1.25vw,20px); --chat:clamp(16.5px,1.15vw,19px); --nick:clamp(13.5px,0.95vw,15px); }
+  html[data-size="xlarge"]{ --bubble:clamp(20px,1.5vw,24px); --chat:clamp(19px,1.35vw,23px); --nick:clamp(15px,1.05vw,17px); }
+
+  *{box-sizing:border-box}
+  html,body{height:100%; max-width:100%; overflow:hidden}
+  body{
+    margin:0; color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+    background:
+      radial-gradient(1100px 700px at 8% -10%, #ffe9f0 0%, transparent 60%),
+      radial-gradient(900px 600px at 100% 0%, #e4f6ff 0%, transparent 55%),
+      radial-gradient(900px 700px at 50% 115%, #e3f8ec 0%, transparent 60%),
+      linear-gradient(160deg, var(--bg1), var(--bg2) 55%, var(--bg3));
+    background-attachment:fixed;
+    display:flex; flex-direction:column; height:100dvh; overflow:hidden;
+    -webkit-font-smoothing:antialiased; -webkit-tap-highlight-color:transparent;
+  }
+  .hidden{display:none !important}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+  button{font-family:inherit;color:inherit}
+  button:focus-visible,input:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid #2f7de0;outline-offset:2px;border-radius:10px}
+
+  /* ───────── 공통 상단 바 ───────── */
+  .topbar{
+    display:flex; align-items:center; gap:10px; flex-wrap:wrap; min-width:0;
+    padding:10px max(14px, env(safe-area-inset-left)) 10px max(14px, env(safe-area-inset-right));
+    background:rgba(255,255,255,.82); backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line); z-index:20; flex:0 0 auto;
+  }
+  .brand{display:flex;align-items:center;gap:9px;font-weight:900;font-size:16px;letter-spacing:-.02em;white-space:nowrap}
+  .brand .logo{font-size:20px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.08))}
+  .brand small{font-weight:700;color:var(--muted);font-size:12px;letter-spacing:0}
+  .topbar .spacer{flex:1 1 auto}
+  .chip-room{
+    display:inline-flex;align-items:center;gap:8px;background:var(--panel-2);border:1.5px solid var(--line-strong);
+    border-radius:999px;padding:6px 8px 6px 12px;font-size:var(--ui);font-weight:800;color:var(--ink-soft);
+  }
+  .chip-room .code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:15px;letter-spacing:.14em;color:var(--pink-deep)}
+  .chip-room .copy{border:0;background:var(--pink-soft);color:var(--pink-deep);border-radius:999px;padding:6px 11px;font-weight:800;font-size:13px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+  .chip-room .copy:hover{background:#ffd3e0}
+  .status{
+    display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:7px 12px;
+    font-size:13px;font-weight:800;border:1.5px solid transparent;white-space:nowrap;
+  }
+  .status .dot{width:9px;height:9px;border-radius:50%;background:currentColor;flex:0 0 auto}
+  .status[data-state="connecting"]{background:#fff4dd;color:var(--warn);border-color:#f3dcae}
+  .status[data-state="connected"]{background:var(--mint-soft);color:var(--ok);border-color:#bfe8d8}
+  .status[data-state="reconnecting"]{background:#ffeede;color:#b45700;border-color:#f6d3b0}
+  .status[data-state="local"]{background:#eef1ff;color:#4657a8;border-color:#d3daff}
+  .status[data-state="error"]{background:#ffe6e8;color:var(--danger);border-color:#f6c3c8}
+  .status[data-state="connecting"] .dot,.status[data-state="reconnecting"] .dot{animation:pulseDot 1.1s infinite}
+  @keyframes pulseDot{0%,100%{opacity:.35;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
+
+  .seg{display:flex;background:var(--panel-3);border:1.5px solid var(--line);border-radius:999px;overflow:hidden;flex:0 0 auto}
+  .seg-btn{background:transparent;border:0;color:var(--muted);padding:7px 11px;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap;transition:.15s}
+  .seg-btn[aria-pressed="true"]{background:var(--pink);color:#fff}
+  .ghost-btn{
+    display:inline-flex;align-items:center;gap:6px;background:#fff;border:1.5px solid var(--line-strong);
+    border-radius:999px;padding:7px 12px;font-size:13px;font-weight:800;color:var(--ink-soft);cursor:pointer;white-space:nowrap;transition:.15s;
+  }
+  .ghost-btn:hover{background:var(--panel-2);transform:translateY(-1px)}
+  .ghost-btn[aria-pressed="false"]{opacity:.55}
+
+  /* ───────── 로비 ───────── */
+  .lobby{
+    flex:1 1 auto; overflow:auto; padding:clamp(14px,3vw,36px) clamp(14px,3vw,30px) 40px;
+    display:flex; flex-direction:column; align-items:center; gap:clamp(14px,2vw,22px);
+  }
+  .hero{text-align:center;max-width:760px;margin-top:clamp(2px,2vh,18px)}
+  .hero .badge-top{
+    display:inline-flex;align-items:center;gap:7px;background:#fff;border:1.5px solid var(--line-strong);
+    border-radius:999px;padding:6px 14px;font-size:12.5px;font-weight:800;color:var(--ink-soft);box-shadow:var(--shadow-sm);
+  }
+  .hero h1{
+    margin:14px 0 8px; font-size:clamp(26px,4.4vw,42px); line-height:1.18; letter-spacing:-.035em; font-weight:900;
+  }
+  .hero h1 .hl{background:linear-gradient(transparent 62%, #ffd8e4 62%);padding:0 4px;border-radius:4px}
+  .hero p{margin:0;color:var(--ink-soft);font-size:clamp(14px,1.5vw,16px);line-height:1.6;font-weight:600}
+  .hero .peek{margin-top:12px;font-size:clamp(26px,3.4vw,36px);letter-spacing:6px;filter:drop-shadow(0 4px 6px rgba(0,0,0,.06))}
+  .hero .peek span{display:inline-block;animation:bob 2.6s ease-in-out infinite}
+  .hero .peek span:nth-child(2){animation-delay:.2s}
+  .hero .peek span:nth-child(3){animation-delay:.4s}
+  .hero .peek span:nth-child(4){animation-delay:.6s}
+  .hero .peek span:nth-child(5){animation-delay:.8s}
+  .hero .peek span:nth-child(6){animation-delay:1s}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+
+  .lobby-card{
+    width:min(920px,100%); background:rgba(255,255,255,.94); border:1.5px solid var(--line);
+    border-radius:var(--radius); box-shadow:var(--shadow); padding:clamp(16px,2.4vw,26px);
+    display:grid; grid-template-columns:minmax(0,1fr); gap:clamp(14px,2vw,20px);
+  }
+  .step{display:grid; grid-template-columns:minmax(0,1fr); gap:10px; min-width:0}
+  .step-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  .step-num{
+    display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--pink);
+    color:#fff;font-size:12.5px;font-weight:900;flex:0 0 auto;
+  }
+  .step-title{font-size:15.5px;font-weight:900;letter-spacing:-.01em}
+  .step-help{font-size:13px;color:var(--muted);font-weight:600}
+
+  .nick-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;min-width:0}
+  .field{
+    flex:1 1 220px;display:flex;align-items:center;gap:9px;background:#fff;border:1.5px solid var(--line-strong);
+    border-radius:14px;padding:0 13px;transition:.15s;
+  }
+  .field:focus-within{border-color:var(--pink);box-shadow:0 0 0 4px #ffe4ec}
+  .field .ic{font-size:16px;opacity:.8}
+  .field input{flex:1 1 auto;border:0;outline:0;background:transparent;padding:13px 0;font-size:15.5px;font-weight:700;color:var(--ink);min-width:0;width:100%}
+  .field input::placeholder{color:#b4a6ad;font-weight:600}
+
+  .char-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:clamp(8px,1.2vw,12px);min-width:0}
+  .char-opt{
+    position:relative;background:#fff;border:2px solid var(--line);border-radius:18px;padding:8px 6px 7px;cursor:pointer;
+    display:grid;justify-items:center;gap:2px;transition:transform .16s, border-color .16s, box-shadow .16s, background .16s;
+  }
+  .char-opt:hover{transform:translateY(-3px);border-color:#f6b6c9;box-shadow:var(--shadow-sm)}
+  .char-opt svg{width:64px;height:64px;display:block}
+  .char-opt .cname{font-size:12.5px;font-weight:800;color:var(--ink-soft);letter-spacing:-.01em}
+  .char-opt[aria-pressed="true"]{border-color:var(--pink);background:linear-gradient(#fff,#fff5f8);box-shadow:0 8px 20px rgba(244,115,154,.22)}
+  .char-opt[aria-pressed="true"]::after{
+    content:"✓"; position:absolute; top:-7px; right:-7px; width:22px; height:22px; border-radius:50%;
+    background:var(--pink); color:#fff; font-size:13px; font-weight:900; display:grid; place-items:center;
+    box-shadow:0 2px 6px rgba(214,60,108,.4);
+  }
+  .char-opt svg .eyes,.char-opt svg .mouth-closed,.char-opt svg .mouth-open{transform-box:fill-box}
+  .char-grid[data-size="sm"] .char-opt svg{}
+  .char-grid[data-size="lg"] .char-opt svg{width:78px;height:78px}
+
+  .enter-grid{display:grid;grid-template-columns:1fr 1fr;gap:clamp(10px,1.6vw,16px);min-width:0}
+  @media (max-width:700px){ .enter-grid{grid-template-columns:1fr} }
+  .enter-box{
+    border:1.5px solid var(--line);border-radius:18px;padding:14px;background:var(--panel-2);display:grid;gap:10px;align-content:start;
+  }
+  .enter-box h3{margin:0;font-size:14px;font-weight:900;display:flex;align-items:center;gap:7px}
+  .enter-box p{margin:0;font-size:12.5px;color:var(--muted);font-weight:600;line-height:1.5}
+  .btn-primary{
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:14px;
+    background:linear-gradient(135deg,#f4739a,#e85c86);color:#fff;font-weight:900;font-size:15px;padding:13px 18px;
+    cursor:pointer;box-shadow:0 8px 18px rgba(232,92,134,.32);transition:.16s;min-height:48px;
+  }
+  .btn-primary:hover{transform:translateY(-2px);box-shadow:0 12px 24px rgba(232,92,134,.38)}
+  .btn-primary:active{transform:translateY(0)}
+  .btn-mint{
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:14px;
+    background:linear-gradient(135deg,#5ec2a1,#3aa383);color:#fff;font-weight:900;font-size:14.5px;padding:12px 16px;
+    cursor:pointer;box-shadow:0 8px 18px rgba(58,163,131,.28);transition:.16s;min-height:46px;
+  }
+  .btn-mint:hover{transform:translateY(-2px)}
+  .btn-line{
+    display:inline-flex;align-items:center;justify-content:center;gap:7px;background:#fff;border:1.5px solid var(--line-strong);
+    border-radius:14px;padding:12px 16px;font-weight:800;font-size:14px;color:var(--ink-soft);cursor:pointer;transition:.16s;min-height:46px;
+  }
+  .btn-line:hover{background:#fff;border-color:var(--pink);color:var(--pink-deep)}
+  .join-row{display:flex;gap:8px}
+  .join-row .field{flex:1 1 90px;border-radius:14px}
+  .join-row .field input{text-transform:uppercase;letter-spacing:.18em;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:16px}
+  .lobby-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;font-size:12.5px;color:var(--muted);font-weight:600}
+  .lobby-foot .kb{background:#fff;border:1.5px solid var(--line-strong);border-radius:8px;padding:2px 7px;font-size:11.5px;font-weight:800;color:var(--ink-soft)}
+
+  /* ───────── 방(스테이지 + 채팅) ───────── */
+  .room{flex:1 1 auto; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) clamp(320px,29vw,420px); gap:clamp(10px,1.4vw,16px); padding:clamp(10px,1.4vw,16px); }
+  @media (max-width:960px){
+    .room{grid-template-columns:1fr; grid-template-rows:minmax(210px,46vh) minmax(0,1fr); gap:8px; padding:8px;}
+    .topbar{gap:7px;padding:8px 12px}
+    .brand small{display:none}
+    #roomChip .lbl{display:none}
+    .chip-room{padding:5px 6px 5px 10px}
+    .status{padding:6px 10px;font-size:12.5px}
+    .seg-btn{padding:6px 9px;font-size:12.5px}
+    .ghost-btn{padding:6px 11px;font-size:12.5px}
+  }
+  .stage-wrap{position:relative; min-height:0; display:flex; flex-direction:column; gap:6px}
+  .stage-wrap > .banner{order:2; flex:0 0 auto}
+  .stage{
+    position:relative; flex:1 1 auto; min-height:0; border-radius:26px; overflow:hidden; cursor:crosshair;
+    border:1.5px solid #e6d6ca; box-shadow:var(--shadow);
+    background:linear-gradient(#eaf6ff 0%, #f3fbff 42%, #fdf6ec 56%, #f6e7d8 100%);
+    touch-action:manipulation;
+  }
+  /* 창문·햇살·러그 같은 무대 소품 */
+  .deco{position:absolute;pointer-events:none;user-select:none}
+  .deco.window{
+    left:6%; top:7%; width:24%; height:40%; border-radius:14px; background:linear-gradient(#bfe6ff,#e8f7ff);
+    border:7px solid #fff; box-shadow:0 8px 20px rgba(90,120,150,.16), inset 0 0 0 2px #dbeefb;
+  }
+  .deco.window::before{content:"";position:absolute;inset:0;background:
+     linear-gradient(90deg, transparent calc(50% - 3px), #fff calc(50% - 3px), #fff calc(50% + 3px), transparent calc(50% + 3px)),
+     linear-gradient(180deg, transparent calc(52% - 3px), #fff calc(52% - 3px), #fff calc(52% + 3px), transparent calc(52% + 3px));
+  }
+  .deco.sun{right:9%; top:8%; width:64px;height:64px;border-radius:50%;background:radial-gradient(#ffe292,#ffcf6b 65%,#ffc34d);box-shadow:0 0 40px rgba(255,207,107,.55)}
+  .deco.cloud{background:#fff;border-radius:999px;filter:blur(.2px);opacity:.95}
+  .deco.cloud::before,.deco.cloud::after{content:"";position:absolute;background:#fff;border-radius:50%}
+  .deco.cloud.c1{width:78px;height:26px;left:38%;top:12%;animation:drift 26s linear infinite}
+  .deco.cloud.c1::before{width:34px;height:34px;left:12px;top:-16px}
+  .deco.cloud.c1::after{width:26px;height:26px;left:42px;top:-11px}
+  .deco.cloud.c2{width:60px;height:20px;right:26%;top:6%;animation:drift 34s linear infinite reverse;opacity:.8}
+  .deco.cloud.c2::before{width:26px;height:26px;left:10px;top:-12px}
+  .deco.cloud.c2::after{width:20px;height:20px;left:32px;top:-8px}
+  @keyframes drift{0%{transform:translateX(0)}50%{transform:translateX(26px)}100%{transform:translateX(0)}}
+  .deco.bunting{left:0;right:0;top:0;height:40px;background:
+     radial-gradient(circle at 8px 8px, #ffd0dd 7px, transparent 7px) 0 0/64px 40px repeat-x,
+     radial-gradient(circle at 8px 8px, #cdeee2 7px, transparent 7px) 32px 0/64px 40px repeat-x;
+     opacity:.75; mask-image:linear-gradient(#000 60%, transparent)}
+  .deco.shelf{right:5%; top:34%; width:23%;height:12px;background:#e3c4ab;border-radius:6px;box-shadow:0 6px 10px rgba(150,110,80,.18)}
+  .deco.book1,.deco.book2,.deco.book3{top:calc(34% - 26px);width:14px;border-radius:3px}
+  .deco.book1{right:14%;height:26px;background:#f4a5bb}
+  .deco.book2{right:11.5%;height:20px;background:#9fd8c4}
+  .deco.book3{right:9%;height:24px;background:#ffd98a}
+  .deco.plant{left:3%; bottom:16%; z-index:1}
+  .deco.plant2{right:2.5%; bottom:12%; z-index:1; transform:scaleX(-1) scale(.86)}
+  .deco.frame{
+    right:27%; top:19%; width:86px; height:64px; border:6px solid #fff; border-radius:10px;
+    background:linear-gradient(150deg,#ffe9f1,#fff7e6 70%); box-shadow:0 8px 18px rgba(130,95,115,.14);
+    display:grid; place-items:center; font-size:24px;
+  }
+  .deco.floor{left:0;right:0;bottom:0;height:34%;background:linear-gradient(#f3ddc9,#ead0b9);box-shadow:inset 0 8px 16px rgba(160,120,90,.12)}
+  .deco.floor::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg, rgba(255,255,255,.35) 0 2px, transparent 2px 44px);opacity:.5}
+  .deco.rug{left:50%;bottom:8%;width:min(80%,760px);height:40%;transform:translateX(-50%);border-radius:50%;
+    background:radial-gradient(circle at 50% 45%, #ffe6ef, #ffd6e4 60%, #f9c6d8);box-shadow:inset 0 0 0 8px #fff5f9, 0 12px 24px rgba(190,120,145,.18)}
+  .deco.lamp{left:50%;top:0;width:2px;height:64px;background:#d9c3b0}
+  .deco.lamp::after{content:"";position:absolute;left:-26px;top:58px;width:54px;height:30px;background:radial-gradient(ellipse at 50% 0%, #ffe9a8, #ffd977);border-radius:0 0 30px 30px;box-shadow:0 8px 40px rgba(255,215,120,.8)}
+
+  #actors{position:absolute;inset:0;z-index:3}
+  .actor{
+    position:absolute; width:var(--aw,104px); transform:translate(-50%,-100%);
+    transition:left .8s cubic-bezier(.34,1.3,.5,1), top .8s cubic-bezier(.34,1.3,.5,1);
+    will-change:left,top; display:grid; justify-items:center; pointer-events:auto;
+  }
+  .actor .body-wrap{position:relative;display:grid;justify-items:center;cursor:pointer}
+  .actor svg{width:var(--aw,104px);height:calc(var(--aw,104px) * 0.95);display:block;filter:drop-shadow(0 10px 10px rgba(120,80,90,.18))}
+  .actor .shadow{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);width:62%;height:12px;border-radius:50%;background:rgba(130,90,100,.18);filter:blur(2px)}
+  .actor .nametag{
+    position:absolute; left:50%; transform:translateX(-50%); bottom:-24px; white-space:nowrap; max-width:140px; overflow:hidden; text-overflow:ellipsis;
+    background:rgba(255,255,255,.96); border:1.5px solid var(--line-strong); border-radius:999px; padding:2px 10px;
+    font-size:var(--nick); font-weight:800; color:var(--ink-soft); box-shadow:var(--shadow-sm);
+  }
+  .actor.is-me .nametag{border-color:var(--pink);color:var(--pink-deep);background:#fff6f9}
+  .actor.talking{z-index:9}
+  .actor.me-label .nametag::after{content:" · 나";color:var(--pink);font-weight:900}
+  .actor .sb{
+    position:absolute; left:50%; bottom:calc(100% + 6px + var(--lift,0px)); transform:translate(calc(-50% + var(--shift,0px)), 6px) scale(.92);
+    width:max-content; max-width:min(230px, 34vw); background:#fff; color:var(--ink);
+    border:2px solid #f2cdd9; border-radius:16px; padding:9px 13px; font-size:var(--bubble); line-height:1.45; font-weight:700;
+    box-shadow:0 12px 24px rgba(150,90,115,.18); opacity:0; pointer-events:none; transition:opacity .22s, transform .28s cubic-bezier(.2,1.4,.5,1);
+    word-break:keep-all; overflow-wrap:anywhere; text-align:center; z-index:5;
+  }
+  .actor .sb::after{
+    content:""; position:absolute; left:calc(50% - var(--shift,0px)); bottom:-9px; width:14px;height:14px; background:#fff;
+    border-right:2px solid #f2cdd9; border-bottom:2px solid #f2cdd9; transform:translateX(-50%) rotate(45deg); border-radius:0 0 4px 0;
+  }
+  .actor .sb.show{opacity:1; transform:translate(calc(-50% + var(--shift,0px)),0) scale(1)}
+  .actor .sb.sys{border-color:#cddfef;color:#23527d;background:#f4fbff}
+  .actor .sb.sys::after{background:#f4fbff;border-color:#cddfef}
+  .actor .emote{
+    position:absolute; left:calc(50% + 40px); bottom:56%; transform:translate(-50%,10px) scale(.4); font-size:28px;
+    opacity:0; transition:opacity .18s, transform .34s cubic-bezier(.2,1.6,.4,1); z-index:6; pointer-events:none;
+    filter:drop-shadow(0 4px 6px rgba(0,0,0,.18));
+  }
+  .actor .emote.show{opacity:1; transform:translate(-50%,-14px) scale(1) rotate(-8deg)}
+  .actor .typing{
+    position:absolute; left:50%; bottom:calc(100% + 8px); transform:translateX(-50%);
+    background:#fff; border:2px solid var(--line); border-radius:14px; padding:7px 11px; display:none; gap:4px; align-items:flex-end; box-shadow:var(--shadow-sm); z-index:4;
+  }
+  .actor .typing.show{display:flex}
+  .actor .typing i{width:6px;height:6px;border-radius:50%;background:#c9b8c0;display:block;animation:typeDot 1s infinite}
+  .actor .typing i:nth-child(2){animation-delay:.15s}
+  .actor .typing i:nth-child(3){animation-delay:.3s}
+  @keyframes typeDot{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-4px);opacity:1}}
+
+  /* 캐릭터 애니메이션 */
+  .actor svg .eyes{transform-origin:center;animation:blink 4.6s infinite}
+  .actor svg .eyes.alt{animation:none}
+  @keyframes blink{0%,94%,100%{transform:scaleY(1)}96%,98%{transform:scaleY(.12)}}
+  .actor .mouth-open{opacity:0}
+  .actor.talking .mouth-closed{opacity:0}
+  .actor.talking .mouth-open{opacity:1;animation:talk .34s infinite alternate;transform-origin:center}
+  .char-opt svg .eyes{animation:blink 5.2s infinite}
+  @keyframes pokePop{0%{transform:scale(1)}45%{transform:scale(1.08) rotate(-2deg)}100%{transform:scale(1)}}
+  @keyframes talk{from{transform:scaleY(.55)}to{transform:scaleY(1.15)}}
+  .actor.joy svg .eyes{animation:none;transform:scaleY(.16)}
+  .actor.jump .body-wrap{animation:jump .62s cubic-bezier(.3,1.4,.5,1)}
+  @keyframes jump{0%,100%{transform:translateY(0)}30%{transform:translateY(-22px) rotate(-3deg)}55%{transform:translateY(-6px)}72%{transform:translateY(-12px)}}
+  .actor.wiggle .body-wrap{animation:wiggle .7s ease-in-out}
+  @keyframes wiggle{0%,100%{transform:rotate(0)}20%{transform:rotate(-5deg)}45%{transform:rotate(5deg)}70%{transform:rotate(-3deg)}}
+  .actor.glow::before{
+    content:""; position:absolute; left:50%; bottom:4px; transform:translateX(-50%); width:118%; height:78%;
+    border-radius:50%; background:radial-gradient(circle, rgba(255,214,120,.85), rgba(255,214,120,0) 68%);
+    animation:glowPulse 1.2s ease-out 2; z-index:-1;
+  }
+  @keyframes glowPulse{0%{opacity:.9;transform:translateX(-50%) scale(.7)}100%{opacity:0;transform:translateX(-50%) scale(1.3)}}
+  .actor.enter-pop .body-wrap{animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+  @keyframes pop{from{transform:scale(.3) translateY(14px);opacity:.2}to{transform:scale(1);opacity:1}}
+
+  #fx{position:absolute;inset:0;pointer-events:none;z-index:8;overflow:hidden}
+  .fx-emoji{position:absolute; font-size:22px; animation:floatUp 1.5s ease-out forwards; will-change:transform,opacity}
+  @keyframes floatUp{
+    0%{transform:translate(-50%,0) scale(.5) rotate(-8deg);opacity:0}
+    18%{opacity:1;transform:translate(-50%,-14px) scale(1.1) rotate(4deg)}
+    100%{transform:translate(calc(-50% + var(--dx,0px)),-110px) scale(.9) rotate(var(--rot,10deg));opacity:0}
+  }
+
+  .dressup-btn{
+    position:absolute; right:12px; bottom:44px; width:44px; height:44px; border-radius:50%; border:1.5px solid var(--line-strong);
+    background:rgba(255,255,255,.94); font-size:20px; cursor:pointer; box-shadow:var(--shadow-sm); z-index:31; display:grid; place-items:center;
+    transition:.15s;
+  }
+  .dressup-btn:hover{transform:translateY(-2px) scale(1.04);border-color:var(--pink)}
+  .dressup{
+    position:absolute; right:12px; bottom:96px; width:min(320px, calc(100% - 24px)); z-index:32;
+    background:#fff; border:1.5px solid var(--line-strong); border-radius:18px; box-shadow:var(--shadow);
+    padding:12px; display:grid; gap:8px;
+  }
+  .dressup p{margin:0;font-size:12.5px;font-weight:800;color:var(--muted)}
+  .dressup p b{color:var(--pink-deep)}
+  .dressup-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .dressup-item{background:#fff;border:2px solid var(--line);border-radius:12px;padding:4px;cursor:pointer;display:grid;justify-items:center;gap:1px;transition:.14s}
+  .dressup-item:hover{transform:translateY(-2px);border-color:#f6b6c9}
+  .dressup-item[aria-pressed="true"]{border-color:var(--pink);background:#fff5f8}
+  .dressup-item svg{width:40px;height:40px}
+  .dressup-item span{font-size:10.5px;font-weight:800;color:var(--ink-soft)}
+  @media (max-width:600px){ .dressup-btn{right:8px;bottom:8px;width:40px;height:40px;font-size:18px} .dressup{bottom:54px;right:8px} }
+  .stage-hint{
+    align-self:center; font-size:12.5px; font-weight:700; color:var(--muted); background:rgba(255,255,255,.8);
+    border:1px solid var(--line); border-radius:999px; padding:4px 12px; white-space:nowrap;
+  }
+  @media (max-width:960px){ .stage-hint{display:none} }
+  .stage .empty-note{
+    position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); text-align:center; color:#8b7a83; font-weight:800; font-size:14px;
+    background:rgba(255,255,255,.86); border:1.5px dashed #e3c9d4; border-radius:18px; padding:14px 20px; line-height:1.5; z-index:2;
+  }
+
+  /* 채팅 패널 */
+  .side{
+    min-height:0; min-width:0; display:grid; grid-template-rows:auto minmax(0,1fr) auto auto; gap:8px;
+    background:rgba(255,255,255,.94); border:1.5px solid var(--line); border-radius:22px; padding:10px;
+    box-shadow:var(--shadow);
+  }
+  .side-head{display:flex;align-items:center;gap:8px;padding:2px 4px 6px;border-bottom:1px solid var(--line);min-width:0}
+  .side-head h2{margin:0;font-size:14px;font-weight:900;letter-spacing:-.01em;display:flex;align-items:center;gap:6px}
+  .side-head .count{font-size:12px;font-weight:800;color:var(--muted);background:var(--panel-3);border-radius:999px;padding:2px 9px}
+  .side-head .who{display:flex;gap:3px;margin-left:auto;align-items:center;overflow:hidden;flex:0 1 auto}
+  .side-head .who span{font-size:16px}
+  .side.alert{animation:panelGlow 1.1s ease-out}
+  @keyframes panelGlow{
+    0%{box-shadow:0 0 0 0 rgba(255,190,90,0), var(--shadow)}
+    35%{box-shadow:0 0 0 4px rgba(255,196,102,.55), 0 18px 38px rgba(244,115,154,.28)}
+    100%{box-shadow:0 0 0 0 rgba(255,190,90,0), var(--shadow)}
+  }
+
+  .log{
+    min-height:0; min-width:0; overflow-y:auto; overflow-x:hidden; padding:4px 2px 8px; display:flex; flex-direction:column; gap:8px;
+    scroll-behavior:smooth; overscroll-behavior:contain;
+  }
+  .log::before{content:""; flex:1 1 0; min-height:0}
+  .log.flash::after{content:"";position:absolute;inset:0;pointer-events:none}
+  .msg{
+    display:grid; grid-template-columns:26px minmax(0,1fr); gap:8px; align-items:start; min-width:0; padding:7px 8px; border-radius:14px;
+    background:#fff; border:1.5px solid #f6ebe4; box-shadow:0 2px 5px rgba(140,100,110,.05); animation:msgIn .28s ease-out;
+    transition:background .5s, border-color .5s;
+  }
+  @keyframes msgIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .msg.fresh{border-color:#ffd08a;background:#fffaf0;box-shadow:0 0 0 3px rgba(255,208,138,.35)}
+  .msg .av{width:26px;height:26px;display:grid;place-items:center}
+  .msg .av svg{width:26px;height:26px}
+  .msg .meta{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;margin-bottom:2px}
+  .msg .nick{font-size:var(--nick);font-weight:900;color:var(--ink-soft)}
+  .msg .time{font-size:11.5px;font-weight:700;color:#7d7178}
+  .msg .text{font-size:var(--chat);line-height:1.5;font-weight:650;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;word-break:keep-all}
+  .msg.react .text{display:flex;align-items:center;gap:8px;font-weight:800}
+  .msg.react .text .big{font-size:calc(var(--chat) * 1.5);line-height:1}
+  .msg.sys{
+    grid-template-columns:1fr; background:transparent; border:1.5px dashed var(--line-strong); box-shadow:none;
+    text-align:center; color:var(--muted); font-size:12.5px; font-weight:700; padding:6px;
+  }
+  .msg.mine{background:#fffaf4;border-color:#ffe0c2}
+  .msg .badge-me{font-size:10px;font-weight:900;color:#fff;background:var(--pink);border-radius:999px;padding:1px 6px}
+  .log-empty{color:var(--muted);font-size:13px;font-weight:700;text-align:center;padding:26px 12px;line-height:1.6}
+
+  .reactions{display:flex;gap:4px;overflow-x:auto;padding:2px;scrollbar-width:none;min-width:0}
+  .reactions::-webkit-scrollbar{display:none}
+  .react-btn{
+    flex:0 0 auto; display:grid; justify-items:center; gap:1px; min-width:44px; min-height:52px; padding:6px 4px;
+    background:#fff; border:1.5px solid var(--line-strong); border-radius:14px; cursor:pointer; transition:.15s;
+  }
+  .react-btn:hover{transform:translateY(-2px);border-color:var(--pink);background:#fff7fa}
+  .react-btn:active{transform:scale(.95)}
+  .react-btn .e{font-size:20px;line-height:1}
+  .react-btn .l{font-size:10.5px;font-weight:800;color:var(--muted);white-space:nowrap}
+
+  .composer{display:flex;gap:7px;align-items:flex-end;min-width:0}
+  .composer .field{border-radius:16px;padding:0 12px;flex:1 1 0;min-width:0}
+  .composer input{font-size:var(--chat);padding:13px 0;width:100%;min-width:0}
+  .send-btn{
+    flex:0 0 auto; display:grid; place-items:center; width:50px; height:50px; border:0; border-radius:16px; cursor:pointer;
+    background:linear-gradient(135deg,#f4739a,#e85c86); color:#fff; font-size:20px; box-shadow:0 8px 16px rgba(232,92,134,.32); transition:.15s;
+  }
+  .send-btn:hover{transform:translateY(-2px)}
+  .send-btn:active{transform:scale(.94)}
+
+  /* 토스트 */
+  .toast{
+    position:fixed; left:50%; bottom:clamp(16px,4vh,34px); transform:translate(-50%,20px); opacity:0; pointer-events:none;
+    background:#2f2a30; color:#fff; font-size:13.5px; font-weight:800; padding:11px 18px; border-radius:999px;
+    box-shadow:0 16px 32px rgba(0,0,0,.24); transition:.24s; z-index:60; max-width:90vw; text-align:center;
+  }
+  .toast.show{opacity:1; transform:translate(-50%,0)}
+
+  /* 연결 안내 배너 */
+  .banner{
+    display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:12.5px; font-weight:700;
+    background:#fff8e8; border:1.5px solid #f2dcb0; color:#8a5a00; border-radius:14px; padding:8px 11px; line-height:1.45;
+  }
+  .banner.info{background:#f1f7ff;border-color:#cfe1f7;color:#285b8f}
+  .banner b{font-weight:900}
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:.001s !important;animation-iteration-count:1 !important;transition-duration:.001s !important}
+    .actor svg .eyes{animation:none}
+  }
+  /* 모바일: 스테이지 높이·말풍선 폭 조정 */
+  @media (max-width:600px){
+    .deco.window{width:30%;height:34%}
+    .deco.sun{width:44px;height:44px}
+    .actor .sb{max-width:min(200px,56vw);font-size:var(--bubble);padding:8px 11px}
+    .side{border-radius:18px;padding:8px}
+    .react-btn{min-width:44px;min-height:48px;padding:5px 3px}
+    .react-btn .l{font-size:10px}
+    /* 모바일 상단바를 두 줄로 단출하게 */
+    .topbar{gap:6px;padding:7px 10px}
+    .brand{font-size:15px;gap:6px}
+    .brand .logo{font-size:18px}
+    .brand small{display:none}
+    .topbar .spacer{flex:1 1 0}
+    .chip-room{padding:4px 5px 4px 8px;font-size:12px;gap:5px}
+    .chip-room .code{font-size:12.5px;letter-spacing:.1em}
+    .chip-room .copy{padding:5px 8px;font-size:12px}
+    #roomChip .lbl{display:none}
+    .status{padding:5px 9px;font-size:12px;gap:5px}
+    .status .dot{width:8px;height:8px}
+    .seg-btn{padding:6px 8px;font-size:12px}
+    .ghost-btn{padding:6px 10px;font-size:12px}
+    .room{grid-template-rows:minmax(190px,40vh) minmax(0,1fr)}
+    .room{padding:6px}
+    .side{gap:6px}
+    .side-head{padding:0 2px 5px}
+    .side-head h2{font-size:13px}
+  }
+  @media (max-width:380px){ .brand small{display:none} }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand"><span class="logo" aria-hidden="true">🐻</span><span>몽글몽글 채팅방</span><small class="hidden" id="brandSub">캐릭터 라운지</small></div>
+
+  <div class="spacer"></div>
+
+  <div class="chip-room hidden" id="roomChip">
+    <span class="lbl">방 코드</span><span class="code" id="roomCode">------</span>
+    <button type="button" class="copy" id="copyBtn" title="초대 링크 복사">🔗 초대 링크</button>
+  </div>
+
+  <div class="status hidden" data-state="local" id="statusBadge" role="status" aria-live="polite">
+    <span class="dot" aria-hidden="true"></span><span id="statusText">혼자 둘러보는 중</span>
+  </div>
+
+  <div class="seg" role="group" aria-label="글자 크기">
+    <button type="button" class="seg-btn" data-size="normal" aria-pressed="true">보통</button>
+    <button type="button" class="seg-btn" data-size="large" aria-pressed="false">크게</button>
+    <button type="button" class="seg-btn" data-size="xlarge" aria-pressed="false">아주 크게</button>
+  </div>
+
+  <button type="button" class="ghost-btn hidden" id="leaveBtn" title="방 나가기">🚪 나가기</button>
+</header>
+
+<!-- ═══════════ 로비 ═══════════ -->
+<main class="lobby" id="lobby">
+  <section class="hero">
+    <span class="badge-top">✨ 설치도 가입도 없이, 링크 하나로</span>
+    <h1>귀여운 캐릭터로<br><span class="hl">몽글몽글 수다</span> 떠는 방</h1>
+    <p>닉네임을 적고 마음에 드는 친구를 고르면 끝!<br>회사 동료도, 친구도 각자 폰·컴퓨터로 같은 방에 모여요.</p>
+    <div class="peek" aria-hidden="true">
+      <span>🐻</span><span>🐰</span><span>🐱</span><span>🐶</span><span>🐥</span><span>🐼</span>
+    </div>
+  </section>
+
+  <section class="lobby-card">
+    <div class="step">
+      <div class="step-head"><span class="step-num" aria-hidden="true">1</span><span class="step-title">내 닉네임</span><span class="step-help">말풍선과 명패에 이 이름이 보여요</span></div>
+      <div class="nick-row">
+        <label class="field">
+          <span class="ic" aria-hidden="true">✏️</span>
+          <span class="sr-only">닉네임</span>
+          <input id="nickInput" type="text" maxlength="12" placeholder="예: 지혜, 팀장님, 오늘의곰" autocomplete="nickname">
+        </label>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-head"><span class="step-num" aria-hidden="true">2</span><span class="step-title">같이 놀 친구 고르기</span><span class="step-help" id="charHelp">캐릭터를 누르면 표정이 살아나요</span></div>
+      <div class="char-grid" id="charGrid" role="group" aria-label="캐릭터 선택"></div>
+    </div>
+
+    <div class="step">
+      <div class="step-head"><span class="step-num" aria-hidden="true">3</span><span class="step-title">방 만들기 또는 들어가기</span></div>
+      <div class="enter-grid">
+        <div class="enter-box">
+          <h3>🏠 새 방 만들기</h3>
+          <p>방 코드와 초대 링크가 생겨요. 링크를 단톡방에 붙여 넣으면 끝!</p>
+          <button type="button" class="btn-primary" id="createBtn">방 만들고 초대 링크 받기</button>
+        </div>
+        <div class="enter-box">
+          <h3>🎟️ 받은 코드로 들어가기</h3>
+          <p>초대 링크를 못 받았다면 방 코드 6자리를 입력해요.</p>
+          <div class="join-row">
+            <label class="field">
+              <span class="ic" aria-hidden="true">#</span>
+              <span class="sr-only">방 코드</span>
+              <input id="codeInput" type="text" maxlength="6" placeholder="ABC123" autocomplete="off" spellcheck="false">
+            </label>
+            <button type="button" class="btn-mint" id="joinBtn">입장</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="lobby-foot">
+      <span>혼자 먼저 연습해 볼까? <button type="button" class="btn-line" id="demoBtn" style="padding:7px 12px;min-height:0">🤖 봇 친구와 혼자 체험하기</button></span>
+    </div>
+  </section>
+
+  <p class="lobby-foot" style="max-width:640px;text-align:center;line-height:1.7">
+    <span>🔒 대화는 서버에 저장되지 않아요. 창을 닫으면 사라집니다.</span>
+    <span>🔔 소리 없이, 새 메시지는 빛나는 말풍선으로 알려드려요.</span>
+  </p>
+</main>
+
+<!-- ═══════════ 방 ═══════════ -->
+<main class="room hidden" id="roomView">
+  <section class="stage-wrap">
+    <div class="stage" id="stage" role="application" aria-label="캐릭터 무대. 무대를 누르면 내 캐릭터가 그 자리로 걸어갑니다.">
+      <div class="deco bunting" aria-hidden="true"></div>
+      <div class="deco window" aria-hidden="true"></div>
+      <div class="deco sun" aria-hidden="true"></div>
+      <div class="deco cloud c1" aria-hidden="true"></div>
+      <div class="deco cloud c2" aria-hidden="true"></div>
+      <div class="deco lamp" aria-hidden="true"></div>
+      <div class="deco shelf" aria-hidden="true"></div>
+      <div class="deco book1" aria-hidden="true"></div>
+      <div class="deco book2" aria-hidden="true"></div>
+      <div class="deco book3" aria-hidden="true"></div>
+      <div class="deco floor" aria-hidden="true"></div>
+      <div class="deco rug" aria-hidden="true"></div>
+      <div class="deco frame" aria-hidden="true">💐</div>
+      <div class="deco plant2" aria-hidden="true">
+        <svg width="72" height="92" viewBox="0 0 72 92" fill="none">
+          <path d="M22 90h28l-4-26H26l-4 26Z" fill="#d9a488"/>
+          <path d="M36 64c-14 0-22-10-22-22 12 0 22 8 22 22Z" fill="#8fd0b1"/>
+          <path d="M36 64c14 0 22-10 22-22-12 0-22 8-22 22Z" fill="#6fbd99"/>
+          <path d="M36 64c-6-10-6-26 0-38 6 12 6 28 0 38Z" fill="#a4dcbe"/>
+        </svg>
+      </div>
+      <div class="deco plant" aria-hidden="true">
+        <svg width="72" height="92" viewBox="0 0 72 92" fill="none">
+          <path d="M22 90h28l-4-26H26l-4 26Z" fill="#e3a98a"/>
+          <path d="M36 64c-14 0-22-10-22-22 12 0 22 8 22 22Z" fill="#6fc09a"/>
+          <path d="M36 64c14 0 22-10 22-22-12 0-22 8-22 22Z" fill="#57ab86"/>
+          <path d="M36 64c-6-10-6-26 0-38 6 12 6 28 0 38Z" fill="#82ceaa"/>
+        </svg>
+      </div>
+      <div id="actors"></div>
+      <div id="fx" aria-hidden="true"></div>
+    </div>
+    <button type="button" class="dressup-btn" id="dressupBtn" title="내 캐릭터 바꾸기" aria-expanded="false" aria-controls="dressup">🎭<span class="sr-only">내 캐릭터 바꾸기</span></button>
+    <div class="dressup hidden" id="dressup" role="dialog" aria-label="내 캐릭터 바꾸기">
+      <p>지금 내 캐릭터: <b id="dressupNow">곰</b></p>
+      <div class="dressup-grid" id="dressupGrid"></div>
+    </div>
+    <div class="banner hidden" id="sideBanner"></div>
+    <span class="stage-hint">👆 무대를 누르면 내 캐릭터가 걸어가요 · 방향키로도 이동</span>
+  </section>
+
+  <section class="side">
+    <div class="side-head">
+      <h2>💬 대화 기록</h2>
+      <span class="count" id="peopleCount">1명</span>
+      <div class="who" id="whoRow" aria-hidden="true"></div>
+    </div>
+
+    <div class="log" id="log" role="log" aria-live="polite" aria-relevant="additions text"></div>
+
+    <div class="reactions" id="reactions" role="group" aria-label="빠른 리액션"></div>
+
+    <form class="composer" id="composer" autocomplete="off">
+      <label class="field">
+        <span class="sr-only">메시지</span>
+        <input id="msgInput" type="text" maxlength="200" placeholder="메시지를 입력하고 Enter" enterkeyhint="send">
+      </label>
+      <button type="submit" class="send-btn" id="sendBtn" aria-label="보내기">➤</button>
+    </form>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- PeerJS 1.5.4 (MIT License, https://peerjs.com) — 외부 CDN 없이 동작하도록 파일에 포함 -->
+<script>
+(()=>{function e(e,t,n,r){Object.defineProperty(e,t,{get:n,set:r,enumerable:!0,configurable:!0})}function t(e){return e&&e.__esModule?e.default:e}class n{constructor(){this.chunkedMTU=16300,this._dataCount=1,this.chunk=e=>{let t=[],n=e.byteLength,r=Math.ceil(n/this.chunkedMTU),i=0,o=0;for(;o<n;){let s=Math.min(n,o+this.chunkedMTU),a=e.slice(o,s),c={__peerData:this._dataCount,n:i,data:a,total:r};t.push(c),o=s,i++}return this._dataCount++,t}}}class r{append_buffer(e){this.flush(),this._parts.push(e)}append(e){this._pieces.push(e)}flush(){if(this._pieces.length>0){let e=new Uint8Array(this._pieces);this._parts.push(e),this._pieces=[]}}toArrayBuffer(){let e=[];for(let t of this._parts)e.push(t);return function(e){let t=0;for(let n of e)t+=n.byteLength;let n=new Uint8Array(t),r=0;for(let t of e){let e=new Uint8Array(t.buffer,t.byteOffset,t.byteLength);n.set(e,r),r+=t.byteLength}return n}(e).buffer}constructor(){this.encoder=new TextEncoder,this._pieces=[],this._parts=[]}}function i(e){return new s(e).unpack()}function o(e){let t=new a,n=t.pack(e);return n instanceof Promise?n.then(()=>t.getBuffer()):t.getBuffer()}class s{unpack(){let e;let t=this.unpack_uint8();if(t<128)return t;if((224^t)<32)return(224^t)-32;if((e=160^t)<=15)return this.unpack_raw(e);if((e=176^t)<=15)return this.unpack_string(e);if((e=144^t)<=15)return this.unpack_array(e);if((e=128^t)<=15)return this.unpack_map(e);switch(t){case 192:return null;case 193:case 212:case 213:case 214:case 215:return;case 194:return!1;case 195:return!0;case 202:return this.unpack_float();case 203:return this.unpack_double();case 204:return this.unpack_uint8();case 205:return this.unpack_uint16();case 206:return this.unpack_uint32();case 207:return this.unpack_uint64();case 208:return this.unpack_int8();case 209:return this.unpack_int16();case 210:return this.unpack_int32();case 211:return this.unpack_int64();case 216:return e=this.unpack_uint16(),this.unpack_string(e);case 217:return e=this.unpack_uint32(),this.unpack_string(e);case 218:return e=this.unpack_uint16(),this.unpack_raw(e);case 219:return e=this.unpack_uint32(),this.unpack_raw(e);case 220:return e=this.unpack_uint16(),this.unpack_array(e);case 221:return e=this.unpack_uint32(),this.unpack_array(e);case 222:return e=this.unpack_uint16(),this.unpack_map(e);case 223:return e=this.unpack_uint32(),this.unpack_map(e)}}unpack_uint8(){let e=255&this.dataView[this.index];return this.index++,e}unpack_uint16(){let e=this.read(2),t=(255&e[0])*256+(255&e[1]);return this.index+=2,t}unpack_uint32(){let e=this.read(4),t=((256*e[0]+e[1])*256+e[2])*256+e[3];return this.index+=4,t}unpack_uint64(){let e=this.read(8),t=((((((256*e[0]+e[1])*256+e[2])*256+e[3])*256+e[4])*256+e[5])*256+e[6])*256+e[7];return this.index+=8,t}unpack_int8(){let e=this.unpack_uint8();return e<128?e:e-256}unpack_int16(){let e=this.unpack_uint16();return e<32768?e:e-65536}unpack_int32(){let e=this.unpack_uint32();return e<2147483648?e:e-4294967296}unpack_int64(){let e=this.unpack_uint64();return e<0x7fffffffffffffff?e:e-18446744073709552e3}unpack_raw(e){if(this.length<this.index+e)throw Error(`BinaryPackFailure: index is out of range ${this.index} ${e} ${this.length}`);let t=this.dataBuffer.slice(this.index,this.index+e);return this.index+=e,t}unpack_string(e){let t,n;let r=this.read(e),i=0,o="";for(;i<e;)(t=r[i])<160?(n=t,i++):(192^t)<32?(n=(31&t)<<6|63&r[i+1],i+=2):(224^t)<16?(n=(15&t)<<12|(63&r[i+1])<<6|63&r[i+2],i+=3):(n=(7&t)<<18|(63&r[i+1])<<12|(63&r[i+2])<<6|63&r[i+3],i+=4),o+=String.fromCodePoint(n);return this.index+=e,o}unpack_array(e){let t=Array(e);for(let n=0;n<e;n++)t[n]=this.unpack();return t}unpack_map(e){let t={};for(let n=0;n<e;n++)t[this.unpack()]=this.unpack();return t}unpack_float(){let e=this.unpack_uint32();return(0==e>>31?1:-1)*(8388607&e|8388608)*2**((e>>23&255)-127-23)}unpack_double(){let e=this.unpack_uint32(),t=this.unpack_uint32(),n=(e>>20&2047)-1023;return(0==e>>31?1:-1)*((1048575&e|1048576)*2**(n-20)+t*2**(n-52))}read(e){let t=this.index;if(t+e<=this.length)return this.dataView.subarray(t,t+e);throw Error("BinaryPackFailure: read index out of range")}constructor(e){this.index=0,this.dataBuffer=e,this.dataView=new Uint8Array(this.dataBuffer),this.length=this.dataBuffer.byteLength}}class a{getBuffer(){return this._bufferBuilder.toArrayBuffer()}pack(e){if("string"==typeof e)this.pack_string(e);else if("number"==typeof e)Math.floor(e)===e?this.pack_integer(e):this.pack_double(e);else if("boolean"==typeof e)!0===e?this._bufferBuilder.append(195):!1===e&&this._bufferBuilder.append(194);else if(void 0===e)this._bufferBuilder.append(192);else if("object"==typeof e){if(null===e)this._bufferBuilder.append(192);else{let t=e.constructor;if(e instanceof Array){let t=this.pack_array(e);if(t instanceof Promise)return t.then(()=>this._bufferBuilder.flush())}else if(e instanceof ArrayBuffer)this.pack_bin(new Uint8Array(e));else if("BYTES_PER_ELEMENT"in e)this.pack_bin(new Uint8Array(e.buffer,e.byteOffset,e.byteLength));else if(e instanceof Date)this.pack_string(e.toString());else if(e instanceof Blob)return e.arrayBuffer().then(e=>{this.pack_bin(new Uint8Array(e)),this._bufferBuilder.flush()});else if(t==Object||t.toString().startsWith("class")){let t=this.pack_object(e);if(t instanceof Promise)return t.then(()=>this._bufferBuilder.flush())}else throw Error(`Type "${t.toString()}" not yet supported`)}}else throw Error(`Type "${typeof e}" not yet supported`);this._bufferBuilder.flush()}pack_bin(e){let t=e.length;if(t<=15)this.pack_uint8(160+t);else if(t<=65535)this._bufferBuilder.append(218),this.pack_uint16(t);else if(t<=4294967295)this._bufferBuilder.append(219),this.pack_uint32(t);else throw Error("Invalid length");this._bufferBuilder.append_buffer(e)}pack_string(e){let t=this._textEncoder.encode(e),n=t.length;if(n<=15)this.pack_uint8(176+n);else if(n<=65535)this._bufferBuilder.append(216),this.pack_uint16(n);else if(n<=4294967295)this._bufferBuilder.append(217),this.pack_uint32(n);else throw Error("Invalid length");this._bufferBuilder.append_buffer(t)}pack_array(e){let t=e.length;if(t<=15)this.pack_uint8(144+t);else if(t<=65535)this._bufferBuilder.append(220),this.pack_uint16(t);else if(t<=4294967295)this._bufferBuilder.append(221),this.pack_uint32(t);else throw Error("Invalid length");let n=r=>{if(r<t){let t=this.pack(e[r]);return t instanceof Promise?t.then(()=>n(r+1)):n(r+1)}};return n(0)}pack_integer(e){if(e>=-32&&e<=127)this._bufferBuilder.append(255&e);else if(e>=0&&e<=255)this._bufferBuilder.append(204),this.pack_uint8(e);else if(e>=-128&&e<=127)this._bufferBuilder.append(208),this.pack_int8(e);else if(e>=0&&e<=65535)this._bufferBuilder.append(205),this.pack_uint16(e);else if(e>=-32768&&e<=32767)this._bufferBuilder.append(209),this.pack_int16(e);else if(e>=0&&e<=4294967295)this._bufferBuilder.append(206),this.pack_uint32(e);else if(e>=-2147483648&&e<=2147483647)this._bufferBuilder.append(210),this.pack_int32(e);else if(e>=-0x8000000000000000&&e<=0x7fffffffffffffff)this._bufferBuilder.append(211),this.pack_int64(e);else if(e>=0&&e<=18446744073709552e3)this._bufferBuilder.append(207),this.pack_uint64(e);else throw Error("Invalid integer")}pack_double(e){let t=0;e<0&&(t=1,e=-e);let n=Math.floor(Math.log(e)/Math.LN2),r=Math.floor((e/2**n-1)*4503599627370496),i=t<<31|n+1023<<20|r/4294967296&1048575;this._bufferBuilder.append(203),this.pack_int32(i),this.pack_int32(r%4294967296)}pack_object(e){let t=Object.keys(e),n=t.length;if(n<=15)this.pack_uint8(128+n);else if(n<=65535)this._bufferBuilder.append(222),this.pack_uint16(n);else if(n<=4294967295)this._bufferBuilder.append(223),this.pack_uint32(n);else throw Error("Invalid length");let r=n=>{if(n<t.length){let i=t[n];if(e.hasOwnProperty(i)){this.pack(i);let t=this.pack(e[i]);if(t instanceof Promise)return t.then(()=>r(n+1))}return r(n+1)}};return r(0)}pack_uint8(e){this._bufferBuilder.append(e)}pack_uint16(e){this._bufferBuilder.append(e>>8),this._bufferBuilder.append(255&e)}pack_uint32(e){let t=4294967295&e;this._bufferBuilder.append((4278190080&t)>>>24),this._bufferBuilder.append((16711680&t)>>>16),this._bufferBuilder.append((65280&t)>>>8),this._bufferBuilder.append(255&t)}pack_uint64(e){let t=e/4294967296,n=e%4294967296;this._bufferBuilder.append((4278190080&t)>>>24),this._bufferBuilder.append((16711680&t)>>>16),this._bufferBuilder.append((65280&t)>>>8),this._bufferBuilder.append(255&t),this._bufferBuilder.append((4278190080&n)>>>24),this._bufferBuilder.append((16711680&n)>>>16),this._bufferBuilder.append((65280&n)>>>8),this._bufferBuilder.append(255&n)}pack_int8(e){this._bufferBuilder.append(255&e)}pack_int16(e){this._bufferBuilder.append((65280&e)>>8),this._bufferBuilder.append(255&e)}pack_int32(e){this._bufferBuilder.append(e>>>24&255),this._bufferBuilder.append((16711680&e)>>>16),this._bufferBuilder.append((65280&e)>>>8),this._bufferBuilder.append(255&e)}pack_int64(e){let t=Math.floor(e/4294967296),n=e%4294967296;this._bufferBuilder.append((4278190080&t)>>>24),this._bufferBuilder.append((16711680&t)>>>16),this._bufferBuilder.append((65280&t)>>>8),this._bufferBuilder.append(255&t),this._bufferBuilder.append((4278190080&n)>>>24),this._bufferBuilder.append((16711680&n)>>>16),this._bufferBuilder.append((65280&n)>>>8),this._bufferBuilder.append(255&n)}constructor(){this._bufferBuilder=new r,this._textEncoder=new TextEncoder}}let c=!0,l=!0;function p(e,t,n){let r=e.match(t);return r&&r.length>=n&&parseInt(r[n],10)}function d(e,t,n){if(!e.RTCPeerConnection)return;let r=e.RTCPeerConnection.prototype,i=r.addEventListener;r.addEventListener=function(e,r){if(e!==t)return i.apply(this,arguments);let o=e=>{let t=n(e);t&&(r.handleEvent?r.handleEvent(t):r(t))};return this._eventMap=this._eventMap||{},this._eventMap[t]||(this._eventMap[t]=new Map),this._eventMap[t].set(r,o),i.apply(this,[e,o])};let o=r.removeEventListener;r.removeEventListener=function(e,n){if(e!==t||!this._eventMap||!this._eventMap[t]||!this._eventMap[t].has(n))return o.apply(this,arguments);let r=this._eventMap[t].get(n);return this._eventMap[t].delete(n),0===this._eventMap[t].size&&delete this._eventMap[t],0===Object.keys(this._eventMap).length&&delete this._eventMap,o.apply(this,[e,r])},Object.defineProperty(r,"on"+t,{get(){return this["_on"+t]},set(e){this["_on"+t]&&(this.removeEventListener(t,this["_on"+t]),delete this["_on"+t]),e&&this.addEventListener(t,this["_on"+t]=e)},enumerable:!0,configurable:!0})}function h(e){return"boolean"!=typeof e?Error("Argument type: "+typeof e+". Please use a boolean."):(c=e,e?"adapter.js logging disabled":"adapter.js logging enabled")}function u(e){return"boolean"!=typeof e?Error("Argument type: "+typeof e+". Please use a boolean."):(l=!e,"adapter.js deprecation warnings "+(e?"disabled":"enabled"))}function f(){"object"!=typeof window||c||"undefined"==typeof console||"function"!=typeof console.log||console.log.apply(console,arguments)}function m(e,t){l&&console.warn(e+" is deprecated, please use "+t+" instead.")}function g(e){return"[object Object]"===Object.prototype.toString.call(e)}function y(e,t,n){let r=n?"outbound-rtp":"inbound-rtp",i=new Map;if(null===t)return i;let o=[];return e.forEach(e=>{"track"===e.type&&e.trackIdentifier===t.id&&o.push(e)}),o.forEach(t=>{e.forEach(n=>{n.type===r&&n.trackId===t.id&&function e(t,n,r){!n||r.has(n.id)||(r.set(n.id,n),Object.keys(n).forEach(i=>{i.endsWith("Id")?e(t,t.get(n[i]),r):i.endsWith("Ids")&&n[i].forEach(n=>{e(t,t.get(n),r)})}))}(e,n,i)})}),i}var _,C,b,v,k,T,S,R,P,w,E,D,x,I,M,O,j={};function L(e,t){let n=e&&e.navigator;if(!n.mediaDevices)return;let r=function(e){if("object"!=typeof e||e.mandatory||e.optional)return e;let t={};return Object.keys(e).forEach(n=>{if("require"===n||"advanced"===n||"mediaSource"===n)return;let r="object"==typeof e[n]?e[n]:{ideal:e[n]};void 0!==r.exact&&"number"==typeof r.exact&&(r.min=r.max=r.exact);let i=function(e,t){return e?e+t.charAt(0).toUpperCase()+t.slice(1):"deviceId"===t?"sourceId":t};if(void 0!==r.ideal){t.optional=t.optional||[];let e={};"number"==typeof r.ideal?(e[i("min",n)]=r.ideal,t.optional.push(e),(e={})[i("max",n)]=r.ideal):e[i("",n)]=r.ideal,t.optional.push(e)}void 0!==r.exact&&"number"!=typeof r.exact?(t.mandatory=t.mandatory||{},t.mandatory[i("",n)]=r.exact):["min","max"].forEach(e=>{void 0!==r[e]&&(t.mandatory=t.mandatory||{},t.mandatory[i(e,n)]=r[e])})}),e.advanced&&(t.optional=(t.optional||[]).concat(e.advanced)),t},i=function(e,i){if(t.version>=61)return i(e);if((e=JSON.parse(JSON.stringify(e)))&&"object"==typeof e.audio){let t=function(e,t,n){t in e&&!(n in e)&&(e[n]=e[t],delete e[t])};t((e=JSON.parse(JSON.stringify(e))).audio,"autoGainControl","googAutoGainControl"),t(e.audio,"noiseSuppression","googNoiseSuppression"),e.audio=r(e.audio)}if(e&&"object"==typeof e.video){let o=e.video.facingMode;o=o&&("object"==typeof o?o:{ideal:o});let s=t.version<66;if(o&&("user"===o.exact||"environment"===o.exact||"user"===o.ideal||"environment"===o.ideal)&&!(n.mediaDevices.getSupportedConstraints&&n.mediaDevices.getSupportedConstraints().facingMode&&!s)){let t;if(delete e.video.facingMode,"environment"===o.exact||"environment"===o.ideal?t=["back","rear"]:("user"===o.exact||"user"===o.ideal)&&(t=["front"]),t)return n.mediaDevices.enumerateDevices().then(n=>{let s=(n=n.filter(e=>"videoinput"===e.kind)).find(e=>t.some(t=>e.label.toLowerCase().includes(t)));return!s&&n.length&&t.includes("back")&&(s=n[n.length-1]),s&&(e.video.deviceId=o.exact?{exact:s.deviceId}:{ideal:s.deviceId}),e.video=r(e.video),f("chrome: "+JSON.stringify(e)),i(e)})}e.video=r(e.video)}return f("chrome: "+JSON.stringify(e)),i(e)},o=function(e){return t.version>=64?e:{name:({PermissionDeniedError:"NotAllowedError",PermissionDismissedError:"NotAllowedError",InvalidStateError:"NotAllowedError",DevicesNotFoundError:"NotFoundError",ConstraintNotSatisfiedError:"OverconstrainedError",TrackStartError:"NotReadableError",MediaDeviceFailedDueToShutdown:"NotAllowedError",MediaDeviceKillSwitchOn:"NotAllowedError",TabCaptureError:"AbortError",ScreenCaptureError:"AbortError",DeviceCaptureError:"AbortError"})[e.name]||e.name,message:e.message,constraint:e.constraint||e.constraintName,toString(){return this.name+(this.message&&": ")+this.message}}};if(n.getUserMedia=(function(e,t,r){i(e,e=>{n.webkitGetUserMedia(e,t,e=>{r&&r(o(e))})})}).bind(n),n.mediaDevices.getUserMedia){let e=n.mediaDevices.getUserMedia.bind(n.mediaDevices);n.mediaDevices.getUserMedia=function(t){return i(t,t=>e(t).then(e=>{if(t.audio&&!e.getAudioTracks().length||t.video&&!e.getVideoTracks().length)throw e.getTracks().forEach(e=>{e.stop()}),new DOMException("","NotFoundError");return e},e=>Promise.reject(o(e))))}}}function A(e){e.MediaStream=e.MediaStream||e.webkitMediaStream}function B(e){if("object"!=typeof e||!e.RTCPeerConnection||"ontrack"in e.RTCPeerConnection.prototype)d(e,"track",e=>(e.transceiver||Object.defineProperty(e,"transceiver",{value:{receiver:e.receiver}}),e));else{Object.defineProperty(e.RTCPeerConnection.prototype,"ontrack",{get(){return this._ontrack},set(e){this._ontrack&&this.removeEventListener("track",this._ontrack),this.addEventListener("track",this._ontrack=e)},enumerable:!0,configurable:!0});let t=e.RTCPeerConnection.prototype.setRemoteDescription;e.RTCPeerConnection.prototype.setRemoteDescription=function(){return this._ontrackpoly||(this._ontrackpoly=t=>{t.stream.addEventListener("addtrack",n=>{let r;r=e.RTCPeerConnection.prototype.getReceivers?this.getReceivers().find(e=>e.track&&e.track.id===n.track.id):{track:n.track};let i=new Event("track");i.track=n.track,i.receiver=r,i.transceiver={receiver:r},i.streams=[t.stream],this.dispatchEvent(i)}),t.stream.getTracks().forEach(n=>{let r;r=e.RTCPeerConnection.prototype.getReceivers?this.getReceivers().find(e=>e.track&&e.track.id===n.id):{track:n};let i=new Event("track");i.track=n,i.receiver=r,i.transceiver={receiver:r},i.streams=[t.stream],this.dispatchEvent(i)})},this.addEventListener("addstream",this._ontrackpoly)),t.apply(this,arguments)}}}function F(e){if("object"==typeof e&&e.RTCPeerConnection&&!("getSenders"in e.RTCPeerConnection.prototype)&&"createDTMFSender"in e.RTCPeerConnection.prototype){let t=function(e,t){return{track:t,get dtmf(){return void 0===this._dtmf&&("audio"===t.kind?this._dtmf=e.createDTMFSender(t):this._dtmf=null),this._dtmf},_pc:e}};if(!e.RTCPeerConnection.prototype.getSenders){e.RTCPeerConnection.prototype.getSenders=function(){return this._senders=this._senders||[],this._senders.slice()};let n=e.RTCPeerConnection.prototype.addTrack;e.RTCPeerConnection.prototype.addTrack=function(e,r){let i=n.apply(this,arguments);return i||(i=t(this,e),this._senders.push(i)),i};let r=e.RTCPeerConnection.prototype.removeTrack;e.RTCPeerConnection.prototype.removeTrack=function(e){r.apply(this,arguments);let t=this._senders.indexOf(e);-1!==t&&this._senders.splice(t,1)}}let n=e.RTCPeerConnection.prototype.addStream;e.RTCPeerConnection.prototype.addStream=function(e){this._senders=this._senders||[],n.apply(this,[e]),e.getTracks().forEach(e=>{this._senders.push(t(this,e))})};let r=e.RTCPeerConnection.prototype.removeStream;e.RTCPeerConnection.prototype.removeStream=function(e){this._senders=this._senders||[],r.apply(this,[e]),e.getTracks().forEach(e=>{let t=this._senders.find(t=>t.track===e);t&&this._senders.splice(this._senders.indexOf(t),1)})}}else if("object"==typeof e&&e.RTCPeerConnection&&"getSenders"in e.RTCPeerConnection.prototype&&"createDTMFSender"in e.RTCPeerConnection.prototype&&e.RTCRtpSender&&!("dtmf"in e.RTCRtpSender.prototype)){let t=e.RTCPeerConnection.prototype.getSenders;e.RTCPeerConnection.prototype.getSenders=function(){let e=t.apply(this,[]);return e.forEach(e=>e._pc=this),e},Object.defineProperty(e.RTCRtpSender.prototype,"dtmf",{get(){return void 0===this._dtmf&&("audio"===this.track.kind?this._dtmf=this._pc.createDTMFSender(this.track):this._dtmf=null),this._dtmf}})}}function U(e){if(!("object"==typeof e&&e.RTCPeerConnection&&e.RTCRtpSender&&e.RTCRtpReceiver))return;if(!("getStats"in e.RTCRtpSender.prototype)){let t=e.RTCPeerConnection.prototype.getSenders;t&&(e.RTCPeerConnection.prototype.getSenders=function(){let e=t.apply(this,[]);return e.forEach(e=>e._pc=this),e});let n=e.RTCPeerConnection.prototype.addTrack;n&&(e.RTCPeerConnection.prototype.addTrack=function(){let e=n.apply(this,arguments);return e._pc=this,e}),e.RTCRtpSender.prototype.getStats=function(){let e=this;return this._pc.getStats().then(t=>y(t,e.track,!0))}}if(!("getStats"in e.RTCRtpReceiver.prototype)){let t=e.RTCPeerConnection.prototype.getReceivers;t&&(e.RTCPeerConnection.prototype.getReceivers=function(){let e=t.apply(this,[]);return e.forEach(e=>e._pc=this),e}),d(e,"track",e=>(e.receiver._pc=e.srcElement,e)),e.RTCRtpReceiver.prototype.getStats=function(){let e=this;return this._pc.getStats().then(t=>y(t,e.track,!1))}}if(!("getStats"in e.RTCRtpSender.prototype&&"getStats"in e.RTCRtpReceiver.prototype))return;let t=e.RTCPeerConnection.prototype.getStats;e.RTCPeerConnection.prototype.getStats=function(){if(arguments.length>0&&arguments[0]instanceof e.MediaStreamTrack){let e,t,n;let r=arguments[0];return(this.getSenders().forEach(t=>{t.track===r&&(e?n=!0:e=t)}),this.getReceivers().forEach(e=>(e.track===r&&(t?n=!0:t=e),e.track===r)),n||e&&t)?Promise.reject(new DOMException("There are more than one sender or receiver for the track.","InvalidAccessError")):e?e.getStats():t?t.getStats():Promise.reject(new DOMException("There is no sender or receiver for the track.","InvalidAccessError"))}return t.apply(this,arguments)}}function z(e){e.RTCPeerConnection.prototype.getLocalStreams=function(){return this._shimmedLocalStreams=this._shimmedLocalStreams||{},Object.keys(this._shimmedLocalStreams).map(e=>this._shimmedLocalStreams[e][0])};let t=e.RTCPeerConnection.prototype.addTrack;e.RTCPeerConnection.prototype.addTrack=function(e,n){if(!n)return t.apply(this,arguments);this._shimmedLocalStreams=this._shimmedLocalStreams||{};let r=t.apply(this,arguments);return this._shimmedLocalStreams[n.id]?-1===this._shimmedLocalStreams[n.id].indexOf(r)&&this._shimmedLocalStreams[n.id].push(r):this._shimmedLocalStreams[n.id]=[n,r],r};let n=e.RTCPeerConnection.prototype.addStream;e.RTCPeerConnection.prototype.addStream=function(e){this._shimmedLocalStreams=this._shimmedLocalStreams||{},e.getTracks().forEach(e=>{if(this.getSenders().find(t=>t.track===e))throw new DOMException("Track already exists.","InvalidAccessError")});let t=this.getSenders();n.apply(this,arguments);let r=this.getSenders().filter(e=>-1===t.indexOf(e));this._shimmedLocalStreams[e.id]=[e].concat(r)};let r=e.RTCPeerConnection.prototype.removeStream;e.RTCPeerConnection.prototype.removeStream=function(e){return this._shimmedLocalStreams=this._shimmedLocalStreams||{},delete this._shimmedLocalStreams[e.id],r.apply(this,arguments)};let i=e.RTCPeerConnection.prototype.removeTrack;e.RTCPeerConnection.prototype.removeTrack=function(e){return this._shimmedLocalStreams=this._shimmedLocalStreams||{},e&&Object.keys(this._shimmedLocalStreams).forEach(t=>{let n=this._shimmedLocalStreams[t].indexOf(e);-1!==n&&this._shimmedLocalStreams[t].splice(n,1),1===this._shimmedLocalStreams[t].length&&delete this._shimmedLocalStreams[t]}),i.apply(this,arguments)}}function N(e,t){if(!e.RTCPeerConnection)return;if(e.RTCPeerConnection.prototype.addTrack&&t.version>=65)return z(e);let n=e.RTCPeerConnection.prototype.getLocalStreams;e.RTCPeerConnection.prototype.getLocalStreams=function(){let e=n.apply(this);return this._reverseStreams=this._reverseStreams||{},e.map(e=>this._reverseStreams[e.id])};let r=e.RTCPeerConnection.prototype.addStream;e.RTCPeerConnection.prototype.addStream=function(t){if(this._streams=this._streams||{},this._reverseStreams=this._reverseStreams||{},t.getTracks().forEach(e=>{if(this.getSenders().find(t=>t.track===e))throw new DOMException("Track already exists.","InvalidAccessError")}),!this._reverseStreams[t.id]){let n=new e.MediaStream(t.getTracks());this._streams[t.id]=n,this._reverseStreams[n.id]=t,t=n}r.apply(this,[t])};let i=e.RTCPeerConnection.prototype.removeStream;function o(e,t){let n=t.sdp;return Object.keys(e._reverseStreams||[]).forEach(t=>{let r=e._reverseStreams[t],i=e._streams[r.id];n=n.replace(RegExp(i.id,"g"),r.id)}),new RTCSessionDescription({type:t.type,sdp:n})}e.RTCPeerConnection.prototype.removeStream=function(e){this._streams=this._streams||{},this._reverseStreams=this._reverseStreams||{},i.apply(this,[this._streams[e.id]||e]),delete this._reverseStreams[this._streams[e.id]?this._streams[e.id].id:e.id],delete this._streams[e.id]},e.RTCPeerConnection.prototype.addTrack=function(t,n){if("closed"===this.signalingState)throw new DOMException("The RTCPeerConnection's signalingState is 'closed'.","InvalidStateError");let r=[].slice.call(arguments,1);if(1!==r.length||!r[0].getTracks().find(e=>e===t))throw new DOMException("The adapter.js addTrack polyfill only supports a single  stream which is associated with the specified track.","NotSupportedError");if(this.getSenders().find(e=>e.track===t))throw new DOMException("Track already exists.","InvalidAccessError");this._streams=this._streams||{},this._reverseStreams=this._reverseStreams||{};let i=this._streams[n.id];if(i)i.addTrack(t),Promise.resolve().then(()=>{this.dispatchEvent(new Event("negotiationneeded"))});else{let r=new e.MediaStream([t]);this._streams[n.id]=r,this._reverseStreams[r.id]=n,this.addStream(r)}return this.getSenders().find(e=>e.track===t)},["createOffer","createAnswer"].forEach(function(t){let n=e.RTCPeerConnection.prototype[t];e.RTCPeerConnection.prototype[t]=({[t](){let e=arguments,t=arguments.length&&"function"==typeof arguments[0];return t?n.apply(this,[t=>{let n=o(this,t);e[0].apply(null,[n])},t=>{e[1]&&e[1].apply(null,t)},arguments[2]]):n.apply(this,arguments).then(e=>o(this,e))}})[t]});let s=e.RTCPeerConnection.prototype.setLocalDescription;e.RTCPeerConnection.prototype.setLocalDescription=function(){var e,t;let n;return arguments.length&&arguments[0].type&&(arguments[0]=(e=this,t=arguments[0],n=t.sdp,Object.keys(e._reverseStreams||[]).forEach(t=>{let r=e._reverseStreams[t],i=e._streams[r.id];n=n.replace(RegExp(r.id,"g"),i.id)}),new RTCSessionDescription({type:t.type,sdp:n}))),s.apply(this,arguments)};let a=Object.getOwnPropertyDescriptor(e.RTCPeerConnection.prototype,"localDescription");Object.defineProperty(e.RTCPeerConnection.prototype,"localDescription",{get(){let e=a.get.apply(this);return""===e.type?e:o(this,e)}}),e.RTCPeerConnection.prototype.removeTrack=function(e){let t;if("closed"===this.signalingState)throw new DOMException("The RTCPeerConnection's signalingState is 'closed'.","InvalidStateError");if(!e._pc)throw new DOMException("Argument 1 of RTCPeerConnection.removeTrack does not implement interface RTCRtpSender.","TypeError");if(e._pc!==this)throw new DOMException("Sender was not created by this connection.","InvalidAccessError");this._streams=this._streams||{},Object.keys(this._streams).forEach(n=>{this._streams[n].getTracks().find(t=>e.track===t)&&(t=this._streams[n])}),t&&(1===t.getTracks().length?this.removeStream(this._reverseStreams[t.id]):t.removeTrack(e.track),this.dispatchEvent(new Event("negotiationneeded")))}}function $(e,t){!e.RTCPeerConnection&&e.webkitRTCPeerConnection&&(e.RTCPeerConnection=e.webkitRTCPeerConnection),e.RTCPeerConnection&&t.version<53&&["setLocalDescription","setRemoteDescription","addIceCandidate"].forEach(function(t){let n=e.RTCPeerConnection.prototype[t];e.RTCPeerConnection.prototype[t]=({[t](){return arguments[0]=new("addIceCandidate"===t?e.RTCIceCandidate:e.RTCSessionDescription)(arguments[0]),n.apply(this,arguments)}})[t]})}function J(e,t){d(e,"negotiationneeded",e=>{let n=e.target;if(!(t.version<72)&&(!n.getConfiguration||"plan-b"!==n.getConfiguration().sdpSemantics)||"stable"===n.signalingState)return e})}e(j,"shimMediaStream",()=>A),e(j,"shimOnTrack",()=>B),e(j,"shimGetSendersWithDtmf",()=>F),e(j,"shimSenderReceiverGetStats",()=>U),e(j,"shimAddTrackRemoveTrackWithNative",()=>z),e(j,"shimAddTrackRemoveTrack",()=>N),e(j,"shimPeerConnection",()=>$),e(j,"fixNegotiationNeeded",()=>J),e(j,"shimGetUserMedia",()=>L);var V={};function G(e,t){let n=e&&e.navigator,r=e&&e.MediaStreamTrack;if(n.getUserMedia=function(e,t,r){m("navigator.getUserMedia","navigator.mediaDevices.getUserMedia"),n.mediaDevices.getUserMedia(e).then(t,r)},!(t.version>55&&"autoGainControl"in n.mediaDevices.getSupportedConstraints())){let e=function(e,t,n){t in e&&!(n in e)&&(e[n]=e[t],delete e[t])},t=n.mediaDevices.getUserMedia.bind(n.mediaDevices);if(n.mediaDevices.getUserMedia=function(n){return"object"==typeof n&&"object"==typeof n.audio&&(e((n=JSON.parse(JSON.stringify(n))).audio,"autoGainControl","mozAutoGainControl"),e(n.audio,"noiseSuppression","mozNoiseSuppression")),t(n)},r&&r.prototype.getSettings){let t=r.prototype.getSettings;r.prototype.getSettings=function(){let n=t.apply(this,arguments);return e(n,"mozAutoGainControl","autoGainControl"),e(n,"mozNoiseSuppression","noiseSuppression"),n}}if(r&&r.prototype.applyConstraints){let t=r.prototype.applyConstraints;r.prototype.applyConstraints=function(n){return"audio"===this.kind&&"object"==typeof n&&(e(n=JSON.parse(JSON.stringify(n)),"autoGainControl","mozAutoGainControl"),e(n,"noiseSuppression","mozNoiseSuppression")),t.apply(this,[n])}}}}function W(e,t){e.navigator.mediaDevices&&"getDisplayMedia"in e.navigator.mediaDevices||!e.navigator.mediaDevices||(e.navigator.mediaDevices.getDisplayMedia=function(n){if(!(n&&n.video)){let e=new DOMException("getDisplayMedia without video constraints is undefined");return e.name="NotFoundError",e.code=8,Promise.reject(e)}return!0===n.video?n.video={mediaSource:t}:n.video.mediaSource=t,e.navigator.mediaDevices.getUserMedia(n)})}function H(e){"object"==typeof e&&e.RTCTrackEvent&&"receiver"in e.RTCTrackEvent.prototype&&!("transceiver"in e.RTCTrackEvent.prototype)&&Object.defineProperty(e.RTCTrackEvent.prototype,"transceiver",{get(){return{receiver:this.receiver}}})}function Y(e,t){if("object"!=typeof e||!(e.RTCPeerConnection||e.mozRTCPeerConnection))return;!e.RTCPeerConnection&&e.mozRTCPeerConnection&&(e.RTCPeerConnection=e.mozRTCPeerConnection),t.version<53&&["setLocalDescription","setRemoteDescription","addIceCandidate"].forEach(function(t){let n=e.RTCPeerConnection.prototype[t];e.RTCPeerConnection.prototype[t]=({[t](){return arguments[0]=new("addIceCandidate"===t?e.RTCIceCandidate:e.RTCSessionDescription)(arguments[0]),n.apply(this,arguments)}})[t]});let n={inboundrtp:"inbound-rtp",outboundrtp:"outbound-rtp",candidatepair:"candidate-pair",localcandidate:"local-candidate",remotecandidate:"remote-candidate"},r=e.RTCPeerConnection.prototype.getStats;e.RTCPeerConnection.prototype.getStats=function(){let[e,i,o]=arguments;return r.apply(this,[e||null]).then(e=>{if(t.version<53&&!i)try{e.forEach(e=>{e.type=n[e.type]||e.type})}catch(t){if("TypeError"!==t.name)throw t;e.forEach((t,r)=>{e.set(r,Object.assign({},t,{type:n[t.type]||t.type}))})}return e}).then(i,o)}}function K(e){if(!("object"==typeof e&&e.RTCPeerConnection&&e.RTCRtpSender)||e.RTCRtpSender&&"getStats"in e.RTCRtpSender.prototype)return;let t=e.RTCPeerConnection.prototype.getSenders;t&&(e.RTCPeerConnection.prototype.getSenders=function(){let e=t.apply(this,[]);return e.forEach(e=>e._pc=this),e});let n=e.RTCPeerConnection.prototype.addTrack;n&&(e.RTCPeerConnection.prototype.addTrack=function(){let e=n.apply(this,arguments);return e._pc=this,e}),e.RTCRtpSender.prototype.getStats=function(){return this.track?this._pc.getStats(this.track):Promise.resolve(new Map)}}function X(e){if(!("object"==typeof e&&e.RTCPeerConnection&&e.RTCRtpSender)||e.RTCRtpSender&&"getStats"in e.RTCRtpReceiver.prototype)return;let t=e.RTCPeerConnection.prototype.getReceivers;t&&(e.RTCPeerConnection.prototype.getReceivers=function(){let e=t.apply(this,[]);return e.forEach(e=>e._pc=this),e}),d(e,"track",e=>(e.receiver._pc=e.srcElement,e)),e.RTCRtpReceiver.prototype.getStats=function(){return this._pc.getStats(this.track)}}function q(e){!e.RTCPeerConnection||"removeStream"in e.RTCPeerConnection.prototype||(e.RTCPeerConnection.prototype.removeStream=function(e){m("removeStream","removeTrack"),this.getSenders().forEach(t=>{t.track&&e.getTracks().includes(t.track)&&this.removeTrack(t)})})}function Q(e){e.DataChannel&&!e.RTCDataChannel&&(e.RTCDataChannel=e.DataChannel)}function Z(e){if(!("object"==typeof e&&e.RTCPeerConnection))return;let t=e.RTCPeerConnection.prototype.addTransceiver;t&&(e.RTCPeerConnection.prototype.addTransceiver=function(){this.setParametersPromises=[];let e=arguments[1]&&arguments[1].sendEncodings;void 0===e&&(e=[]);let n=(e=[...e]).length>0;n&&e.forEach(e=>{if("rid"in e&&!/^[a-z0-9]{0,16}$/i.test(e.rid))throw TypeError("Invalid RID value provided.");if("scaleResolutionDownBy"in e&&!(parseFloat(e.scaleResolutionDownBy)>=1))throw RangeError("scale_resolution_down_by must be >= 1.0");if("maxFramerate"in e&&!(parseFloat(e.maxFramerate)>=0))throw RangeError("max_framerate must be >= 0.0")});let r=t.apply(this,arguments);if(n){let{sender:t}=r,n=t.getParameters();"encodings"in n&&(1!==n.encodings.length||0!==Object.keys(n.encodings[0]).length)||(n.encodings=e,t.sendEncodings=e,this.setParametersPromises.push(t.setParameters(n).then(()=>{delete t.sendEncodings}).catch(()=>{delete t.sendEncodings})))}return r})}function ee(e){if(!("object"==typeof e&&e.RTCRtpSender))return;let t=e.RTCRtpSender.prototype.getParameters;t&&(e.RTCRtpSender.prototype.getParameters=function(){let e=t.apply(this,arguments);return"encodings"in e||(e.encodings=[].concat(this.sendEncodings||[{}])),e})}function et(e){if(!("object"==typeof e&&e.RTCPeerConnection))return;let t=e.RTCPeerConnection.prototype.createOffer;e.RTCPeerConnection.prototype.createOffer=function(){return this.setParametersPromises&&this.setParametersPromises.length?Promise.all(this.setParametersPromises).then(()=>t.apply(this,arguments)).finally(()=>{this.setParametersPromises=[]}):t.apply(this,arguments)}}function en(e){if(!("object"==typeof e&&e.RTCPeerConnection))return;let t=e.RTCPeerConnection.prototype.createAnswer;e.RTCPeerConnection.prototype.createAnswer=function(){return this.setParametersPromises&&this.setParametersPromises.length?Promise.all(this.setParametersPromises).then(()=>t.apply(this,arguments)).finally(()=>{this.setParametersPromises=[]}):t.apply(this,arguments)}}e(V,"shimOnTrack",()=>H),e(V,"shimPeerConnection",()=>Y),e(V,"shimSenderGetStats",()=>K),e(V,"shimReceiverGetStats",()=>X),e(V,"shimRemoveStream",()=>q),e(V,"shimRTCDataChannel",()=>Q),e(V,"shimAddTransceiver",()=>Z),e(V,"shimGetParameters",()=>ee),e(V,"shimCreateOffer",()=>et),e(V,"shimCreateAnswer",()=>en),e(V,"shimGetUserMedia",()=>G),e(V,"shimGetDisplayMedia",()=>W);var er={};function ei(e){if("object"==typeof e&&e.RTCPeerConnection){if("getLocalStreams"in e.RTCPeerConnection.prototype||(e.RTCPeerConnection.prototype.getLocalStreams=function(){return this._localStreams||(this._localStreams=[]),this._localStreams}),!("addStream"in e.RTCPeerConnection.prototype)){let t=e.RTCPeerConnection.prototype.addTrack;e.RTCPeerConnection.prototype.addStream=function(e){this._localStreams||(this._localStreams=[]),this._localStreams.includes(e)||this._localStreams.push(e),e.getAudioTracks().forEach(n=>t.call(this,n,e)),e.getVideoTracks().forEach(n=>t.call(this,n,e))},e.RTCPeerConnection.prototype.addTrack=function(e,...n){return n&&n.forEach(e=>{this._localStreams?this._localStreams.includes(e)||this._localStreams.push(e):this._localStreams=[e]}),t.apply(this,arguments)}}"removeStream"in e.RTCPeerConnection.prototype||(e.RTCPeerConnection.prototype.removeStream=function(e){this._localStreams||(this._localStreams=[]);let t=this._localStreams.indexOf(e);if(-1===t)return;this._localStreams.splice(t,1);let n=e.getTracks();this.getSenders().forEach(e=>{n.includes(e.track)&&this.removeTrack(e)})})}}function eo(e){if("object"==typeof e&&e.RTCPeerConnection&&("getRemoteStreams"in e.RTCPeerConnection.prototype||(e.RTCPeerConnection.prototype.getRemoteStreams=function(){return this._remoteStreams?this._remoteStreams:[]}),!("onaddstream"in e.RTCPeerConnection.prototype))){Object.defineProperty(e.RTCPeerConnection.prototype,"onaddstream",{get(){return this._onaddstream},set(e){this._onaddstream&&(this.removeEventListener("addstream",this._onaddstream),this.removeEventListener("track",this._onaddstreampoly)),this.addEventListener("addstream",this._onaddstream=e),this.addEventListener("track",this._onaddstreampoly=e=>{e.streams.forEach(e=>{if(this._remoteStreams||(this._remoteStreams=[]),this._remoteStreams.includes(e))return;this._remoteStreams.push(e);let t=new Event("addstream");t.stream=e,this.dispatchEvent(t)})})}});let t=e.RTCPeerConnection.prototype.setRemoteDescription;e.RTCPeerConnection.prototype.setRemoteDescription=function(){let e=this;return this._onaddstreampoly||this.addEventListener("track",this._onaddstreampoly=function(t){t.streams.forEach(t=>{if(e._remoteStreams||(e._remoteStreams=[]),e._remoteStreams.indexOf(t)>=0)return;e._remoteStreams.push(t);let n=new Event("addstream");n.stream=t,e.dispatchEvent(n)})}),t.apply(e,arguments)}}}function es(e){if("object"!=typeof e||!e.RTCPeerConnection)return;let t=e.RTCPeerConnection.prototype,n=t.createOffer,r=t.createAnswer,i=t.setLocalDescription,o=t.setRemoteDescription,s=t.addIceCandidate;t.createOffer=function(e,t){let r=arguments.length>=2?arguments[2]:arguments[0],i=n.apply(this,[r]);return t?(i.then(e,t),Promise.resolve()):i},t.createAnswer=function(e,t){let n=arguments.length>=2?arguments[2]:arguments[0],i=r.apply(this,[n]);return t?(i.then(e,t),Promise.resolve()):i};let a=function(e,t,n){let r=i.apply(this,[e]);return n?(r.then(t,n),Promise.resolve()):r};t.setLocalDescription=a,a=function(e,t,n){let r=o.apply(this,[e]);return n?(r.then(t,n),Promise.resolve()):r},t.setRemoteDescription=a,a=function(e,t,n){let r=s.apply(this,[e]);return n?(r.then(t,n),Promise.resolve()):r},t.addIceCandidate=a}function ea(e){let t=e&&e.navigator;if(t.mediaDevices&&t.mediaDevices.getUserMedia){let e=t.mediaDevices,n=e.getUserMedia.bind(e);t.mediaDevices.getUserMedia=e=>n(ec(e))}!t.getUserMedia&&t.mediaDevices&&t.mediaDevices.getUserMedia&&(t.getUserMedia=(function(e,n,r){t.mediaDevices.getUserMedia(e).then(n,r)}).bind(t))}function ec(e){return e&&void 0!==e.video?Object.assign({},e,{video:function e(t){return g(t)?Object.keys(t).reduce(function(n,r){let i=g(t[r]),o=i?e(t[r]):t[r],s=i&&!Object.keys(o).length;return void 0===o||s?n:Object.assign(n,{[r]:o})},{}):t}(e.video)}):e}function el(e){if(!e.RTCPeerConnection)return;let t=e.RTCPeerConnection;e.RTCPeerConnection=function(e,n){if(e&&e.iceServers){let t=[];for(let n=0;n<e.iceServers.length;n++){let r=e.iceServers[n];void 0===r.urls&&r.url?(m("RTCIceServer.url","RTCIceServer.urls"),(r=JSON.parse(JSON.stringify(r))).urls=r.url,delete r.url,t.push(r)):t.push(e.iceServers[n])}e.iceServers=t}return new t(e,n)},e.RTCPeerConnection.prototype=t.prototype,"generateCertificate"in t&&Object.defineProperty(e.RTCPeerConnection,"generateCertificate",{get:()=>t.generateCertificate})}function ep(e){"object"==typeof e&&e.RTCTrackEvent&&"receiver"in e.RTCTrackEvent.prototype&&!("transceiver"in e.RTCTrackEvent.prototype)&&Object.defineProperty(e.RTCTrackEvent.prototype,"transceiver",{get(){return{receiver:this.receiver}}})}function ed(e){let t=e.RTCPeerConnection.prototype.createOffer;e.RTCPeerConnection.prototype.createOffer=function(e){if(e){void 0!==e.offerToReceiveAudio&&(e.offerToReceiveAudio=!!e.offerToReceiveAudio);let t=this.getTransceivers().find(e=>"audio"===e.receiver.track.kind);!1===e.offerToReceiveAudio&&t?"sendrecv"===t.direction?t.setDirection?t.setDirection("sendonly"):t.direction="sendonly":"recvonly"===t.direction&&(t.setDirection?t.setDirection("inactive"):t.direction="inactive"):!0!==e.offerToReceiveAudio||t||this.addTransceiver("audio",{direction:"recvonly"}),void 0!==e.offerToReceiveVideo&&(e.offerToReceiveVideo=!!e.offerToReceiveVideo);let n=this.getTransceivers().find(e=>"video"===e.receiver.track.kind);!1===e.offerToReceiveVideo&&n?"sendrecv"===n.direction?n.setDirection?n.setDirection("sendonly"):n.direction="sendonly":"recvonly"===n.direction&&(n.setDirection?n.setDirection("inactive"):n.direction="inactive"):!0!==e.offerToReceiveVideo||n||this.addTransceiver("video",{direction:"recvonly"})}return t.apply(this,arguments)}}function eh(e){"object"!=typeof e||e.AudioContext||(e.AudioContext=e.webkitAudioContext)}e(er,"shimLocalStreamsAPI",()=>ei),e(er,"shimRemoteStreamsAPI",()=>eo),e(er,"shimCallbacksAPI",()=>es),e(er,"shimGetUserMedia",()=>ea),e(er,"shimConstraints",()=>ec),e(er,"shimRTCIceServerUrls",()=>el),e(er,"shimTrackEventTransceiver",()=>ep),e(er,"shimCreateOfferLegacy",()=>ed),e(er,"shimAudioContext",()=>eh);var eu={};e(eu,"shimRTCIceCandidate",()=>eg),e(eu,"shimRTCIceCandidateRelayProtocol",()=>ey),e(eu,"shimMaxMessageSize",()=>e_),e(eu,"shimSendThrowTypeError",()=>eC),e(eu,"shimConnectionState",()=>eb),e(eu,"removeExtmapAllowMixed",()=>ev),e(eu,"shimAddIceCandidateNullOrEmpty",()=>ek),e(eu,"shimParameterlessSetLocalDescription",()=>eT);var ef={};let em={};function eg(e){if(!e.RTCIceCandidate||e.RTCIceCandidate&&"foundation"in e.RTCIceCandidate.prototype)return;let n=e.RTCIceCandidate;e.RTCIceCandidate=function(e){if("object"==typeof e&&e.candidate&&0===e.candidate.indexOf("a=")&&((e=JSON.parse(JSON.stringify(e))).candidate=e.candidate.substring(2)),e.candidate&&e.candidate.length){let r=new n(e),i=t(ef).parseCandidate(e.candidate);for(let e in i)e in r||Object.defineProperty(r,e,{value:i[e]});return r.toJSON=function(){return{candidate:r.candidate,sdpMid:r.sdpMid,sdpMLineIndex:r.sdpMLineIndex,usernameFragment:r.usernameFragment}},r}return new n(e)},e.RTCIceCandidate.prototype=n.prototype,d(e,"icecandidate",t=>(t.candidate&&Object.defineProperty(t,"candidate",{value:new e.RTCIceCandidate(t.candidate),writable:"false"}),t))}function ey(e){!e.RTCIceCandidate||e.RTCIceCandidate&&"relayProtocol"in e.RTCIceCandidate.prototype||d(e,"icecandidate",e=>{if(e.candidate){let n=t(ef).parseCandidate(e.candidate.candidate);"relay"===n.type&&(e.candidate.relayProtocol=({0:"tls",1:"tcp",2:"udp"})[n.priority>>24])}return e})}function e_(e,n){if(!e.RTCPeerConnection)return;"sctp"in e.RTCPeerConnection.prototype||Object.defineProperty(e.RTCPeerConnection.prototype,"sctp",{get(){return void 0===this._sctp?null:this._sctp}});let r=function(e){if(!e||!e.sdp)return!1;let n=t(ef).splitSections(e.sdp);return n.shift(),n.some(e=>{let n=t(ef).parseMLine(e);return n&&"application"===n.kind&&-1!==n.protocol.indexOf("SCTP")})},i=function(e){let t=e.sdp.match(/mozilla...THIS_IS_SDPARTA-(\d+)/);if(null===t||t.length<2)return -1;let n=parseInt(t[1],10);return n!=n?-1:n},o=function(e){let t=65536;return"firefox"===n.browser&&(t=n.version<57?-1===e?16384:2147483637:n.version<60?57===n.version?65535:65536:2147483637),t},s=function(e,r){let i=65536;"firefox"===n.browser&&57===n.version&&(i=65535);let o=t(ef).matchPrefix(e.sdp,"a=max-message-size:");return o.length>0?i=parseInt(o[0].substring(19),10):"firefox"===n.browser&&-1!==r&&(i=2147483637),i},a=e.RTCPeerConnection.prototype.setRemoteDescription;e.RTCPeerConnection.prototype.setRemoteDescription=function(){if(this._sctp=null,"chrome"===n.browser&&n.version>=76){let{sdpSemantics:e}=this.getConfiguration();"plan-b"===e&&Object.defineProperty(this,"sctp",{get(){return void 0===this._sctp?null:this._sctp},enumerable:!0,configurable:!0})}if(r(arguments[0])){let e;let t=i(arguments[0]),n=o(t),r=s(arguments[0],t);e=0===n&&0===r?Number.POSITIVE_INFINITY:0===n||0===r?Math.max(n,r):Math.min(n,r);let a={};Object.defineProperty(a,"maxMessageSize",{get:()=>e}),this._sctp=a}return a.apply(this,arguments)}}function eC(e){if(!(e.RTCPeerConnection&&"createDataChannel"in e.RTCPeerConnection.prototype))return;function t(e,t){let n=e.send;e.send=function(){let r=arguments[0],i=r.length||r.size||r.byteLength;if("open"===e.readyState&&t.sctp&&i>t.sctp.maxMessageSize)throw TypeError("Message too large (can send a maximum of "+t.sctp.maxMessageSize+" bytes)");return n.apply(e,arguments)}}let n=e.RTCPeerConnection.prototype.createDataChannel;e.RTCPeerConnection.prototype.createDataChannel=function(){let e=n.apply(this,arguments);return t(e,this),e},d(e,"datachannel",e=>(t(e.channel,e.target),e))}function eb(e){if(!e.RTCPeerConnection||"connectionState"in e.RTCPeerConnection.prototype)return;let t=e.RTCPeerConnection.prototype;Object.defineProperty(t,"connectionState",{get(){return({completed:"connected",checking:"connecting"})[this.iceConnectionState]||this.iceConnectionState},enumerable:!0,configurable:!0}),Object.defineProperty(t,"onconnectionstatechange",{get(){return this._onconnectionstatechange||null},set(e){this._onconnectionstatechange&&(this.removeEventListener("connectionstatechange",this._onconnectionstatechange),delete this._onconnectionstatechange),e&&this.addEventListener("connectionstatechange",this._onconnectionstatechange=e)},enumerable:!0,configurable:!0}),["setLocalDescription","setRemoteDescription"].forEach(e=>{let n=t[e];t[e]=function(){return this._connectionstatechangepoly||(this._connectionstatechangepoly=e=>{let t=e.target;if(t._lastConnectionState!==t.connectionState){t._lastConnectionState=t.connectionState;let n=new Event("connectionstatechange",e);t.dispatchEvent(n)}return e},this.addEventListener("iceconnectionstatechange",this._connectionstatechangepoly)),n.apply(this,arguments)}})}function ev(e,t){if(!e.RTCPeerConnection||"chrome"===t.browser&&t.version>=71||"safari"===t.browser&&t.version>=605)return;let n=e.RTCPeerConnection.prototype.setRemoteDescription;e.RTCPeerConnection.prototype.setRemoteDescription=function(t){if(t&&t.sdp&&-1!==t.sdp.indexOf("\na=extmap-allow-mixed")){let n=t.sdp.split("\n").filter(e=>"a=extmap-allow-mixed"!==e.trim()).join("\n");e.RTCSessionDescription&&t instanceof e.RTCSessionDescription?arguments[0]=new e.RTCSessionDescription({type:t.type,sdp:n}):t.sdp=n}return n.apply(this,arguments)}}function ek(e,t){if(!(e.RTCPeerConnection&&e.RTCPeerConnection.prototype))return;let n=e.RTCPeerConnection.prototype.addIceCandidate;n&&0!==n.length&&(e.RTCPeerConnection.prototype.addIceCandidate=function(){return arguments[0]?("chrome"===t.browser&&t.version<78||"firefox"===t.browser&&t.version<68||"safari"===t.browser)&&arguments[0]&&""===arguments[0].candidate?Promise.resolve():n.apply(this,arguments):(arguments[1]&&arguments[1].apply(null),Promise.resolve())})}function eT(e,t){if(!(e.RTCPeerConnection&&e.RTCPeerConnection.prototype))return;let n=e.RTCPeerConnection.prototype.setLocalDescription;n&&0!==n.length&&(e.RTCPeerConnection.prototype.setLocalDescription=function(){let e=arguments[0]||{};if("object"!=typeof e||e.type&&e.sdp)return n.apply(this,arguments);if(!(e={type:e.type,sdp:e.sdp}).type)switch(this.signalingState){case"stable":case"have-local-offer":case"have-remote-pranswer":e.type="offer";break;default:e.type="answer"}return e.sdp||"offer"!==e.type&&"answer"!==e.type?n.apply(this,[e]):("offer"===e.type?this.createOffer:this.createAnswer).apply(this).then(e=>n.apply(this,[e]))})}em.generateIdentifier=function(){return Math.random().toString(36).substring(2,12)},em.localCName=em.generateIdentifier(),em.splitLines=function(e){return e.trim().split("\n").map(e=>e.trim())},em.splitSections=function(e){return e.split("\nm=").map((e,t)=>(t>0?"m="+e:e).trim()+"\r\n")},em.getDescription=function(e){let t=em.splitSections(e);return t&&t[0]},em.getMediaSections=function(e){let t=em.splitSections(e);return t.shift(),t},em.matchPrefix=function(e,t){return em.splitLines(e).filter(e=>0===e.indexOf(t))},em.parseCandidate=function(e){let t;let n={foundation:(t=0===e.indexOf("a=candidate:")?e.substring(12).split(" "):e.substring(10).split(" "))[0],component:{1:"rtp",2:"rtcp"}[t[1]]||t[1],protocol:t[2].toLowerCase(),priority:parseInt(t[3],10),ip:t[4],address:t[4],port:parseInt(t[5],10),type:t[7]};for(let e=8;e<t.length;e+=2)switch(t[e]){case"raddr":n.relatedAddress=t[e+1];break;case"rport":n.relatedPort=parseInt(t[e+1],10);break;case"tcptype":n.tcpType=t[e+1];break;case"ufrag":n.ufrag=t[e+1],n.usernameFragment=t[e+1];break;default:void 0===n[t[e]]&&(n[t[e]]=t[e+1])}return n},em.writeCandidate=function(e){let t=[];t.push(e.foundation);let n=e.component;"rtp"===n?t.push(1):"rtcp"===n?t.push(2):t.push(n),t.push(e.protocol.toUpperCase()),t.push(e.priority),t.push(e.address||e.ip),t.push(e.port);let r=e.type;return t.push("typ"),t.push(r),"host"!==r&&e.relatedAddress&&e.relatedPort&&(t.push("raddr"),t.push(e.relatedAddress),t.push("rport"),t.push(e.relatedPort)),e.tcpType&&"tcp"===e.protocol.toLowerCase()&&(t.push("tcptype"),t.push(e.tcpType)),(e.usernameFragment||e.ufrag)&&(t.push("ufrag"),t.push(e.usernameFragment||e.ufrag)),"candidate:"+t.join(" ")},em.parseIceOptions=function(e){return e.substring(14).split(" ")},em.parseRtpMap=function(e){let t=e.substring(9).split(" "),n={payloadType:parseInt(t.shift(),10)};return t=t[0].split("/"),n.name=t[0],n.clockRate=parseInt(t[1],10),n.channels=3===t.length?parseInt(t[2],10):1,n.numChannels=n.channels,n},em.writeRtpMap=function(e){let t=e.payloadType;void 0!==e.preferredPayloadType&&(t=e.preferredPayloadType);let n=e.channels||e.numChannels||1;return"a=rtpmap:"+t+" "+e.name+"/"+e.clockRate+(1!==n?"/"+n:"")+"\r\n"},em.parseExtmap=function(e){let t=e.substring(9).split(" ");return{id:parseInt(t[0],10),direction:t[0].indexOf("/")>0?t[0].split("/")[1]:"sendrecv",uri:t[1],attributes:t.slice(2).join(" ")}},em.writeExtmap=function(e){return"a=extmap:"+(e.id||e.preferredId)+(e.direction&&"sendrecv"!==e.direction?"/"+e.direction:"")+" "+e.uri+(e.attributes?" "+e.attributes:"")+"\r\n"},em.parseFmtp=function(e){let t;let n={},r=e.substring(e.indexOf(" ")+1).split(";");for(let e=0;e<r.length;e++)n[(t=r[e].trim().split("="))[0].trim()]=t[1];return n},em.writeFmtp=function(e){let t="",n=e.payloadType;if(void 0!==e.preferredPayloadType&&(n=e.preferredPayloadType),e.parameters&&Object.keys(e.parameters).length){let r=[];Object.keys(e.parameters).forEach(t=>{void 0!==e.parameters[t]?r.push(t+"="+e.parameters[t]):r.push(t)}),t+="a=fmtp:"+n+" "+r.join(";")+"\r\n"}return t},em.parseRtcpFb=function(e){let t=e.substring(e.indexOf(" ")+1).split(" ");return{type:t.shift(),parameter:t.join(" ")}},em.writeRtcpFb=function(e){let t="",n=e.payloadType;return void 0!==e.preferredPayloadType&&(n=e.preferredPayloadType),e.rtcpFeedback&&e.rtcpFeedback.length&&e.rtcpFeedback.forEach(e=>{t+="a=rtcp-fb:"+n+" "+e.type+(e.parameter&&e.parameter.length?" "+e.parameter:"")+"\r\n"}),t},em.parseSsrcMedia=function(e){let t=e.indexOf(" "),n={ssrc:parseInt(e.substring(7,t),10)},r=e.indexOf(":",t);return r>-1?(n.attribute=e.substring(t+1,r),n.value=e.substring(r+1)):n.attribute=e.substring(t+1),n},em.parseSsrcGroup=function(e){let t=e.substring(13).split(" ");return{semantics:t.shift(),ssrcs:t.map(e=>parseInt(e,10))}},em.getMid=function(e){let t=em.matchPrefix(e,"a=mid:")[0];if(t)return t.substring(6)},em.parseFingerprint=function(e){let t=e.substring(14).split(" ");return{algorithm:t[0].toLowerCase(),value:t[1].toUpperCase()}},em.getDtlsParameters=function(e,t){return{role:"auto",fingerprints:em.matchPrefix(e+t,"a=fingerprint:").map(em.parseFingerprint)}},em.writeDtlsParameters=function(e,t){let n="a=setup:"+t+"\r\n";return e.fingerprints.forEach(e=>{n+="a=fingerprint:"+e.algorithm+" "+e.value+"\r\n"}),n},em.parseCryptoLine=function(e){let t=e.substring(9).split(" ");return{tag:parseInt(t[0],10),cryptoSuite:t[1],keyParams:t[2],sessionParams:t.slice(3)}},em.writeCryptoLine=function(e){return"a=crypto:"+e.tag+" "+e.cryptoSuite+" "+("object"==typeof e.keyParams?em.writeCryptoKeyParams(e.keyParams):e.keyParams)+(e.sessionParams?" "+e.sessionParams.join(" "):"")+"\r\n"},em.parseCryptoKeyParams=function(e){if(0!==e.indexOf("inline:"))return null;let t=e.substring(7).split("|");return{keyMethod:"inline",keySalt:t[0],lifeTime:t[1],mkiValue:t[2]?t[2].split(":")[0]:void 0,mkiLength:t[2]?t[2].split(":")[1]:void 0}},em.writeCryptoKeyParams=function(e){return e.keyMethod+":"+e.keySalt+(e.lifeTime?"|"+e.lifeTime:"")+(e.mkiValue&&e.mkiLength?"|"+e.mkiValue+":"+e.mkiLength:"")},em.getCryptoParameters=function(e,t){return em.matchPrefix(e+t,"a=crypto:").map(em.parseCryptoLine)},em.getIceParameters=function(e,t){let n=em.matchPrefix(e+t,"a=ice-ufrag:")[0],r=em.matchPrefix(e+t,"a=ice-pwd:")[0];return n&&r?{usernameFragment:n.substring(12),password:r.substring(10)}:null},em.writeIceParameters=function(e){let t="a=ice-ufrag:"+e.usernameFragment+"\r\na=ice-pwd:"+e.password+"\r\n";return e.iceLite&&(t+="a=ice-lite\r\n"),t},em.parseRtpParameters=function(e){let t={codecs:[],headerExtensions:[],fecMechanisms:[],rtcp:[]},n=em.splitLines(e)[0].split(" ");t.profile=n[2];for(let r=3;r<n.length;r++){let i=n[r],o=em.matchPrefix(e,"a=rtpmap:"+i+" ")[0];if(o){let n=em.parseRtpMap(o),r=em.matchPrefix(e,"a=fmtp:"+i+" ");switch(n.parameters=r.length?em.parseFmtp(r[0]):{},n.rtcpFeedback=em.matchPrefix(e,"a=rtcp-fb:"+i+" ").map(em.parseRtcpFb),t.codecs.push(n),n.name.toUpperCase()){case"RED":case"ULPFEC":t.fecMechanisms.push(n.name.toUpperCase())}}}em.matchPrefix(e,"a=extmap:").forEach(e=>{t.headerExtensions.push(em.parseExtmap(e))});let r=em.matchPrefix(e,"a=rtcp-fb:* ").map(em.parseRtcpFb);return t.codecs.forEach(e=>{r.forEach(t=>{e.rtcpFeedback.find(e=>e.type===t.type&&e.parameter===t.parameter)||e.rtcpFeedback.push(t)})}),t},em.writeRtpDescription=function(e,t){let n="";n+="m="+e+" "+(t.codecs.length>0?"9":"0")+" "+(t.profile||"UDP/TLS/RTP/SAVPF")+" "+t.codecs.map(e=>void 0!==e.preferredPayloadType?e.preferredPayloadType:e.payloadType).join(" ")+"\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\n",t.codecs.forEach(e=>{n+=em.writeRtpMap(e)+em.writeFmtp(e)+em.writeRtcpFb(e)});let r=0;return t.codecs.forEach(e=>{e.maxptime>r&&(r=e.maxptime)}),r>0&&(n+="a=maxptime:"+r+"\r\n"),t.headerExtensions&&t.headerExtensions.forEach(e=>{n+=em.writeExtmap(e)}),n},em.parseRtpEncodingParameters=function(e){let t;let n=[],r=em.parseRtpParameters(e),i=-1!==r.fecMechanisms.indexOf("RED"),o=-1!==r.fecMechanisms.indexOf("ULPFEC"),s=em.matchPrefix(e,"a=ssrc:").map(e=>em.parseSsrcMedia(e)).filter(e=>"cname"===e.attribute),a=s.length>0&&s[0].ssrc,c=em.matchPrefix(e,"a=ssrc-group:FID").map(e=>e.substring(17).split(" ").map(e=>parseInt(e,10)));c.length>0&&c[0].length>1&&c[0][0]===a&&(t=c[0][1]),r.codecs.forEach(e=>{if("RTX"===e.name.toUpperCase()&&e.parameters.apt){let r={ssrc:a,codecPayloadType:parseInt(e.parameters.apt,10)};a&&t&&(r.rtx={ssrc:t}),n.push(r),i&&((r=JSON.parse(JSON.stringify(r))).fec={ssrc:a,mechanism:o?"red+ulpfec":"red"},n.push(r))}}),0===n.length&&a&&n.push({ssrc:a});let l=em.matchPrefix(e,"b=");return l.length&&(l=0===l[0].indexOf("b=TIAS:")?parseInt(l[0].substring(7),10):0===l[0].indexOf("b=AS:")?950*parseInt(l[0].substring(5),10)-16e3:void 0,n.forEach(e=>{e.maxBitrate=l})),n},em.parseRtcpParameters=function(e){let t={},n=em.matchPrefix(e,"a=ssrc:").map(e=>em.parseSsrcMedia(e)).filter(e=>"cname"===e.attribute)[0];n&&(t.cname=n.value,t.ssrc=n.ssrc);let r=em.matchPrefix(e,"a=rtcp-rsize");t.reducedSize=r.length>0,t.compound=0===r.length;let i=em.matchPrefix(e,"a=rtcp-mux");return t.mux=i.length>0,t},em.writeRtcpParameters=function(e){let t="";return e.reducedSize&&(t+="a=rtcp-rsize\r\n"),e.mux&&(t+="a=rtcp-mux\r\n"),void 0!==e.ssrc&&e.cname&&(t+="a=ssrc:"+e.ssrc+" cname:"+e.cname+"\r\n"),t},em.parseMsid=function(e){let t;let n=em.matchPrefix(e,"a=msid:");if(1===n.length)return{stream:(t=n[0].substring(7).split(" "))[0],track:t[1]};let r=em.matchPrefix(e,"a=ssrc:").map(e=>em.parseSsrcMedia(e)).filter(e=>"msid"===e.attribute);if(r.length>0)return{stream:(t=r[0].value.split(" "))[0],track:t[1]}},em.parseSctpDescription=function(e){let t;let n=em.parseMLine(e),r=em.matchPrefix(e,"a=max-message-size:");r.length>0&&(t=parseInt(r[0].substring(19),10)),isNaN(t)&&(t=65536);let i=em.matchPrefix(e,"a=sctp-port:");if(i.length>0)return{port:parseInt(i[0].substring(12),10),protocol:n.fmt,maxMessageSize:t};let o=em.matchPrefix(e,"a=sctpmap:");if(o.length>0){let e=o[0].substring(10).split(" ");return{port:parseInt(e[0],10),protocol:e[1],maxMessageSize:t}}},em.writeSctpDescription=function(e,t){let n=[];return n="DTLS/SCTP"!==e.protocol?["m="+e.kind+" 9 "+e.protocol+" "+t.protocol+"\r\n","c=IN IP4 0.0.0.0\r\n","a=sctp-port:"+t.port+"\r\n"]:["m="+e.kind+" 9 "+e.protocol+" "+t.port+"\r\n","c=IN IP4 0.0.0.0\r\n","a=sctpmap:"+t.port+" "+t.protocol+" 65535\r\n"],void 0!==t.maxMessageSize&&n.push("a=max-message-size:"+t.maxMessageSize+"\r\n"),n.join("")},em.generateSessionId=function(){return Math.random().toString().substr(2,22)},em.writeSessionBoilerplate=function(e,t,n){return"v=0\r\no="+(n||"thisisadapterortc")+" "+(e||em.generateSessionId())+" "+(void 0!==t?t:2)+" IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\n"},em.getDirection=function(e,t){let n=em.splitLines(e);for(let e=0;e<n.length;e++)switch(n[e]){case"a=sendrecv":case"a=sendonly":case"a=recvonly":case"a=inactive":return n[e].substring(2)}return t?em.getDirection(t):"sendrecv"},em.getKind=function(e){return em.splitLines(e)[0].split(" ")[0].substring(2)},em.isRejected=function(e){return"0"===e.split(" ",2)[1]},em.parseMLine=function(e){let t=em.splitLines(e)[0].substring(2).split(" ");return{kind:t[0],port:parseInt(t[1],10),protocol:t[2],fmt:t.slice(3).join(" ")}},em.parseOLine=function(e){let t=em.matchPrefix(e,"o=")[0].substring(2).split(" ");return{username:t[0],sessionId:t[1],sessionVersion:parseInt(t[2],10),netType:t[3],addressType:t[4],address:t[5]}},em.isValidSDP=function(e){if("string"!=typeof e||0===e.length)return!1;let t=em.splitLines(e);for(let e=0;e<t.length;e++)if(t[e].length<2||"="!==t[e].charAt(1))return!1;return!0},ef=em;let eS=function({window:e}={},t={shimChrome:!0,shimFirefox:!0,shimSafari:!0}){let n=function(e){let t={browser:null,version:null};if(void 0===e||!e.navigator||!e.navigator.userAgent)return t.browser="Not a browser.",t;let{navigator:n}=e;if(n.userAgentData&&n.userAgentData.brands){let e=n.userAgentData.brands.find(e=>"Chromium"===e.brand);if(e)return{browser:"chrome",version:parseInt(e.version,10)}}return n.mozGetUserMedia?(t.browser="firefox",t.version=p(n.userAgent,/Firefox\/(\d+)\./,1)):n.webkitGetUserMedia||!1===e.isSecureContext&&e.webkitRTCPeerConnection?(t.browser="chrome",t.version=p(n.userAgent,/Chrom(e|ium)\/(\d+)\./,2)):e.RTCPeerConnection&&n.userAgent.match(/AppleWebKit\/(\d+)\./)?(t.browser="safari",t.version=p(n.userAgent,/AppleWebKit\/(\d+)\./,1),t.supportsUnifiedPlan=e.RTCRtpTransceiver&&"currentDirection"in e.RTCRtpTransceiver.prototype):t.browser="Not a supported browser.",t}(e),r={browserDetails:n,commonShim:eu,extractVersion:p,disableLog:h,disableWarnings:u,sdp:ef};switch(n.browser){case"chrome":if(!j||!j.shimPeerConnection||!t.shimChrome){f("Chrome shim is not included in this adapter release.");break}if(null===n.version){f("Chrome shim can not determine version, not shimming.");break}f("adapter.js shimming chrome."),r.browserShim=j,ek(e,n),eT(e,n),j.shimGetUserMedia(e,n),j.shimMediaStream(e,n),j.shimPeerConnection(e,n),j.shimOnTrack(e,n),j.shimAddTrackRemoveTrack(e,n),j.shimGetSendersWithDtmf(e,n),j.shimSenderReceiverGetStats(e,n),j.fixNegotiationNeeded(e,n),eg(e,n),ey(e,n),eb(e,n),e_(e,n),eC(e,n),ev(e,n);break;case"firefox":if(!V||!V.shimPeerConnection||!t.shimFirefox){f("Firefox shim is not included in this adapter release.");break}f("adapter.js shimming firefox."),r.browserShim=V,ek(e,n),eT(e,n),V.shimGetUserMedia(e,n),V.shimPeerConnection(e,n),V.shimOnTrack(e,n),V.shimRemoveStream(e,n),V.shimSenderGetStats(e,n),V.shimReceiverGetStats(e,n),V.shimRTCDataChannel(e,n),V.shimAddTransceiver(e,n),V.shimGetParameters(e,n),V.shimCreateOffer(e,n),V.shimCreateAnswer(e,n),eg(e,n),eb(e,n),e_(e,n),eC(e,n);break;case"safari":if(!er||!t.shimSafari){f("Safari shim is not included in this adapter release.");break}f("adapter.js shimming safari."),r.browserShim=er,ek(e,n),eT(e,n),er.shimRTCIceServerUrls(e,n),er.shimCreateOfferLegacy(e,n),er.shimCallbacksAPI(e,n),er.shimLocalStreamsAPI(e,n),er.shimRemoteStreamsAPI(e,n),er.shimTrackEventTransceiver(e,n),er.shimGetUserMedia(e,n),er.shimAudioContext(e,n),eg(e,n),ey(e,n),e_(e,n),eC(e,n),ev(e,n);break;default:f("Unsupported browser!")}return r}({window:"undefined"==typeof window?void 0:window}),eR=eS.default||eS,eP=new class{isWebRTCSupported(){return"undefined"!=typeof RTCPeerConnection}isBrowserSupported(){let e=this.getBrowser(),t=this.getVersion();return!!this.supportedBrowsers.includes(e)&&("chrome"===e?t>=this.minChromeVersion:"firefox"===e?t>=this.minFirefoxVersion:"safari"===e&&!this.isIOS&&t>=this.minSafariVersion)}getBrowser(){return eR.browserDetails.browser}getVersion(){return eR.browserDetails.version||0}isUnifiedPlanSupported(){let e;let t=this.getBrowser(),n=eR.browserDetails.version||0;if("chrome"===t&&n<this.minChromeVersion)return!1;if("firefox"===t&&n>=this.minFirefoxVersion)return!0;if(!window.RTCRtpTransceiver||!("currentDirection"in RTCRtpTransceiver.prototype))return!1;let r=!1;try{(e=new RTCPeerConnection).addTransceiver("audio"),r=!0}catch(e){}finally{e&&e.close()}return r}toString(){return`Supports:
+    browser:${this.getBrowser()}
+    version:${this.getVersion()}
+    isIOS:${this.isIOS}
+    isWebRTCSupported:${this.isWebRTCSupported()}
+    isBrowserSupported:${this.isBrowserSupported()}
+    isUnifiedPlanSupported:${this.isUnifiedPlanSupported()}`}constructor(){this.isIOS="undefined"!=typeof navigator&&["iPad","iPhone","iPod"].includes(navigator.platform),this.supportedBrowsers=["firefox","chrome","safari"],this.minFirefoxVersion=59,this.minChromeVersion=72,this.minSafariVersion=605}},ew=e=>!e||/^[A-Za-z0-9]+(?:[ _-][A-Za-z0-9]+)*$/.test(e),eE=()=>Math.random().toString(36).slice(2),eD={iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:["turn:eu-0.turn.peerjs.com:3478","turn:us-0.turn.peerjs.com:3478"],username:"peerjs",credential:"peerjsp"}],sdpSemantics:"unified-plan"},ex=new class extends n{noop(){}blobToArrayBuffer(e,t){let n=new FileReader;return n.onload=function(e){e.target&&t(e.target.result)},n.readAsArrayBuffer(e),n}binaryStringToArrayBuffer(e){let t=new Uint8Array(e.length);for(let n=0;n<e.length;n++)t[n]=255&e.charCodeAt(n);return t.buffer}isSecure(){return"https:"===location.protocol}constructor(...e){super(...e),this.CLOUD_HOST="0.peerjs.com",this.CLOUD_PORT=443,this.chunkedBrowsers={Chrome:1,chrome:1},this.defaultConfig=eD,this.browser=eP.getBrowser(),this.browserVersion=eP.getVersion(),this.pack=o,this.unpack=i,this.supports=function(){let e;let t={browser:eP.isBrowserSupported(),webRTC:eP.isWebRTCSupported(),audioVideo:!1,data:!1,binaryBlob:!1,reliable:!1};if(!t.webRTC)return t;try{let n;e=new RTCPeerConnection(eD),t.audioVideo=!0;try{n=e.createDataChannel("_PEERJSTEST",{ordered:!0}),t.data=!0,t.reliable=!!n.ordered;try{n.binaryType="blob",t.binaryBlob=!eP.isIOS}catch(e){}}catch(e){}finally{n&&n.close()}}catch(e){}finally{e&&e.close()}return t}(),this.validateId=ew,this.randomToken=eE}};(_=P||(P={}))[_.Disabled=0]="Disabled",_[_.Errors=1]="Errors",_[_.Warnings=2]="Warnings",_[_.All=3]="All";var eI=new class{get logLevel(){return this._logLevel}set logLevel(e){this._logLevel=e}log(...e){this._logLevel>=3&&this._print(3,...e)}warn(...e){this._logLevel>=2&&this._print(2,...e)}error(...e){this._logLevel>=1&&this._print(1,...e)}setLogFunction(e){this._print=e}_print(e,...t){let n=["PeerJS: ",...t];for(let e in n)n[e]instanceof Error&&(n[e]="("+n[e].name+") "+n[e].message);e>=3?console.log(...n):e>=2?console.warn("WARNING",...n):e>=1&&console.error("ERROR",...n)}constructor(){this._logLevel=0}},eM={},eO=Object.prototype.hasOwnProperty,ej="~";function eL(){}function eA(e,t,n){this.fn=e,this.context=t,this.once=n||!1}function eB(e,t,n,r,i){if("function"!=typeof n)throw TypeError("The listener must be a function");var o=new eA(n,r||e,i),s=ej?ej+t:t;return e._events[s]?e._events[s].fn?e._events[s]=[e._events[s],o]:e._events[s].push(o):(e._events[s]=o,e._eventsCount++),e}function eF(e,t){0==--e._eventsCount?e._events=new eL:delete e._events[t]}function eU(){this._events=new eL,this._eventsCount=0}Object.create&&(eL.prototype=Object.create(null),new eL().__proto__||(ej=!1)),eU.prototype.eventNames=function(){var e,t,n=[];if(0===this._eventsCount)return n;for(t in e=this._events)eO.call(e,t)&&n.push(ej?t.slice(1):t);return Object.getOwnPropertySymbols?n.concat(Object.getOwnPropertySymbols(e)):n},eU.prototype.listeners=function(e){var t=ej?ej+e:e,n=this._events[t];if(!n)return[];if(n.fn)return[n.fn];for(var r=0,i=n.length,o=Array(i);r<i;r++)o[r]=n[r].fn;return o},eU.prototype.listenerCount=function(e){var t=ej?ej+e:e,n=this._events[t];return n?n.fn?1:n.length:0},eU.prototype.emit=function(e,t,n,r,i,o){var s=ej?ej+e:e;if(!this._events[s])return!1;var a,c,l=this._events[s],p=arguments.length;if(l.fn){switch(l.once&&this.removeListener(e,l.fn,void 0,!0),p){case 1:return l.fn.call(l.context),!0;case 2:return l.fn.call(l.context,t),!0;case 3:return l.fn.call(l.context,t,n),!0;case 4:return l.fn.call(l.context,t,n,r),!0;case 5:return l.fn.call(l.context,t,n,r,i),!0;case 6:return l.fn.call(l.context,t,n,r,i,o),!0}for(c=1,a=Array(p-1);c<p;c++)a[c-1]=arguments[c];l.fn.apply(l.context,a)}else{var d,h=l.length;for(c=0;c<h;c++)switch(l[c].once&&this.removeListener(e,l[c].fn,void 0,!0),p){case 1:l[c].fn.call(l[c].context);break;case 2:l[c].fn.call(l[c].context,t);break;case 3:l[c].fn.call(l[c].context,t,n);break;case 4:l[c].fn.call(l[c].context,t,n,r);break;default:if(!a)for(d=1,a=Array(p-1);d<p;d++)a[d-1]=arguments[d];l[c].fn.apply(l[c].context,a)}}return!0},eU.prototype.on=function(e,t,n){return eB(this,e,t,n,!1)},eU.prototype.once=function(e,t,n){return eB(this,e,t,n,!0)},eU.prototype.removeListener=function(e,t,n,r){var i=ej?ej+e:e;if(!this._events[i])return this;if(!t)return eF(this,i),this;var o=this._events[i];if(o.fn)o.fn!==t||r&&!o.once||n&&o.context!==n||eF(this,i);else{for(var s=0,a=[],c=o.length;s<c;s++)(o[s].fn!==t||r&&!o[s].once||n&&o[s].context!==n)&&a.push(o[s]);a.length?this._events[i]=1===a.length?a[0]:a:eF(this,i)}return this},eU.prototype.removeAllListeners=function(e){var t;return e?(t=ej?ej+e:e,this._events[t]&&eF(this,t)):(this._events=new eL,this._eventsCount=0),this},eU.prototype.off=eU.prototype.removeListener,eU.prototype.addListener=eU.prototype.on,eU.prefixed=ej,eU.EventEmitter=eU,eM=eU,(C=w||(w={})).Data="data",C.Media="media",(b=E||(E={})).BrowserIncompatible="browser-incompatible",b.Disconnected="disconnected",b.InvalidID="invalid-id",b.InvalidKey="invalid-key",b.Network="network",b.PeerUnavailable="peer-unavailable",b.SslUnavailable="ssl-unavailable",b.ServerError="server-error",b.SocketError="socket-error",b.SocketClosed="socket-closed",b.UnavailableID="unavailable-id",b.WebRTC="webrtc",(v=D||(D={})).NegotiationFailed="negotiation-failed",v.ConnectionClosed="connection-closed",(k=x||(x={})).NotOpenYet="not-open-yet",k.MessageToBig="message-too-big",(T=I||(I={})).Binary="binary",T.BinaryUTF8="binary-utf8",T.JSON="json",T.None="raw",(S=M||(M={})).Message="message",S.Disconnected="disconnected",S.Error="error",S.Close="close",(R=O||(O={})).Heartbeat="HEARTBEAT",R.Candidate="CANDIDATE",R.Offer="OFFER",R.Answer="ANSWER",R.Open="OPEN",R.Error="ERROR",R.IdTaken="ID-TAKEN",R.InvalidKey="INVALID-KEY",R.Leave="LEAVE",R.Expire="EXPIRE";var ez={};ez=JSON.parse('{"name":"peerjs","version":"1.5.4","keywords":["peerjs","webrtc","p2p","rtc"],"description":"PeerJS client","homepage":"https://peerjs.com","bugs":{"url":"https://github.com/peers/peerjs/issues"},"repository":{"type":"git","url":"https://github.com/peers/peerjs"},"license":"MIT","contributors":["Michelle Bu <michelle@michellebu.com>","afrokick <devbyru@gmail.com>","ericz <really.ez@gmail.com>","Jairo <kidandcat@gmail.com>","Jonas Gloning <34194370+jonasgloning@users.noreply.github.com>","Jairo Caro-Accino Viciana <jairo@galax.be>","Carlos Caballero <carlos.caballero.gonzalez@gmail.com>","hc <hheennrryy@gmail.com>","Muhammad Asif <capripio@gmail.com>","PrashoonB <prashoonbhattacharjee@gmail.com>","Harsh Bardhan Mishra <47351025+HarshCasper@users.noreply.github.com>","akotynski <aleksanderkotbury@gmail.com>","lmb <i@lmb.io>","Jairooo <jairocaro@msn.com>","Moritz Stückler <moritz.stueckler@gmail.com>","Simon <crydotsnakegithub@gmail.com>","Denis Lukov <denismassters@gmail.com>","Philipp Hancke <fippo@andyet.net>","Hans Oksendahl <hansoksendahl@gmail.com>","Jess <jessachandler@gmail.com>","khankuan <khankuan@gmail.com>","DUODVK <kurmanov.work@gmail.com>","XiZhao <kwang1imsa@gmail.com>","Matthias Lohr <matthias@lohr.me>","=frank tree <=frnktrb@googlemail.com>","Andre Eckardt <aeckardt@outlook.com>","Chris Cowan <agentme49@gmail.com>","Alex Chuev <alex@chuev.com>","alxnull <alxnull@e.mail.de>","Yemel Jardi <angel.jardi@gmail.com>","Ben Parnell <benjaminparnell.94@gmail.com>","Benny Lichtner <bennlich@gmail.com>","fresheneesz <bitetrudpublic@gmail.com>","bob.barstead@exaptive.com <bob.barstead@exaptive.com>","chandika <chandika@gmail.com>","emersion <contact@emersion.fr>","Christopher Van <cvan@users.noreply.github.com>","eddieherm <edhermoso@gmail.com>","Eduardo Pinho <enet4mikeenet@gmail.com>","Evandro Zanatta <ezanatta@tray.net.br>","Gardner Bickford <gardner@users.noreply.github.com>","Gian Luca <gianluca.cecchi@cynny.com>","PatrickJS <github@gdi2290.com>","jonnyf <github@jonathanfoss.co.uk>","Hizkia Felix <hizkifw@gmail.com>","Hristo Oskov <hristo.oskov@gmail.com>","Isaac Madwed <i.madwed@gmail.com>","Ilya Konanykhin <ilya.konanykhin@gmail.com>","jasonbarry <jasbarry@me.com>","Jonathan Burke <jonathan.burke.1311@googlemail.com>","Josh Hamit <josh.hamit@gmail.com>","Jordan Austin <jrax86@gmail.com>","Joel Wetzell <jwetzell@yahoo.com>","xizhao <kevin.wang@cloudera.com>","Alberto Torres <kungfoobar@gmail.com>","Jonathan Mayol <mayoljonathan@gmail.com>","Jefferson Felix <me@jsfelix.dev>","Rolf Erik Lekang <me@rolflekang.com>","Kevin Mai-Husan Chia <mhchia@users.noreply.github.com>","Pepijn de Vos <pepijndevos@gmail.com>","JooYoung <qkdlql@naver.com>","Tobias Speicher <rootcommander@gmail.com>","Steve Blaurock <sblaurock@gmail.com>","Kyrylo Shegeda <shegeda@ualberta.ca>","Diwank Singh Tomer <singh@diwank.name>","Sören Balko <Soeren.Balko@gmail.com>","Arpit Solanki <solankiarpit1997@gmail.com>","Yuki Ito <yuki@gnnk.net>","Artur Zayats <zag2art@gmail.com>"],"funding":{"type":"opencollective","url":"https://opencollective.com/peer"},"collective":{"type":"opencollective","url":"https://opencollective.com/peer"},"files":["dist/*"],"sideEffects":["lib/global.ts","lib/supports.ts"],"main":"dist/bundler.cjs","module":"dist/bundler.mjs","browser-minified":"dist/peerjs.min.js","browser-unminified":"dist/peerjs.js","browser-minified-msgpack":"dist/serializer.msgpack.mjs","types":"dist/types.d.ts","engines":{"node":">= 14"},"targets":{"types":{"source":"lib/exports.ts"},"main":{"source":"lib/exports.ts","sourceMap":{"inlineSources":true}},"module":{"source":"lib/exports.ts","includeNodeModules":["eventemitter3"],"sourceMap":{"inlineSources":true}},"browser-minified":{"context":"browser","outputFormat":"global","optimize":true,"engines":{"browsers":"chrome >= 83, edge >= 83, firefox >= 80, safari >= 15"},"source":"lib/global.ts"},"browser-unminified":{"context":"browser","outputFormat":"global","optimize":false,"engines":{"browsers":"chrome >= 83, edge >= 83, firefox >= 80, safari >= 15"},"source":"lib/global.ts"},"browser-minified-msgpack":{"context":"browser","outputFormat":"esmodule","isLibrary":true,"optimize":true,"engines":{"browsers":"chrome >= 83, edge >= 83, firefox >= 102, safari >= 15"},"source":"lib/dataconnection/StreamConnection/MsgPack.ts"}},"scripts":{"contributors":"git-authors-cli --print=false && prettier --write package.json && git add package.json package-lock.json && git commit -m \\"chore(contributors): update and sort contributors list\\"","check":"tsc --noEmit && tsc -p e2e/tsconfig.json --noEmit","watch":"parcel watch","build":"rm -rf dist && parcel build","prepublishOnly":"npm run build","test":"jest","test:watch":"jest --watch","coverage":"jest --coverage --collectCoverageFrom=\\"./lib/**\\"","format":"prettier --write .","format:check":"prettier --check .","semantic-release":"semantic-release","e2e":"wdio run e2e/wdio.local.conf.ts","e2e:bstack":"wdio run e2e/wdio.bstack.conf.ts"},"devDependencies":{"@parcel/config-default":"^2.9.3","@parcel/packager-ts":"^2.9.3","@parcel/transformer-typescript-tsc":"^2.9.3","@parcel/transformer-typescript-types":"^2.9.3","@semantic-release/changelog":"^6.0.1","@semantic-release/git":"^10.0.1","@swc/core":"^1.3.27","@swc/jest":"^0.2.24","@types/jasmine":"^4.3.4","@wdio/browserstack-service":"^8.11.2","@wdio/cli":"^8.11.2","@wdio/globals":"^8.11.2","@wdio/jasmine-framework":"^8.11.2","@wdio/local-runner":"^8.11.2","@wdio/spec-reporter":"^8.11.2","@wdio/types":"^8.10.4","http-server":"^14.1.1","jest":"^29.3.1","jest-environment-jsdom":"^29.3.1","mock-socket":"^9.0.0","parcel":"^2.9.3","prettier":"^3.0.0","semantic-release":"^21.0.0","ts-node":"^10.9.1","typescript":"^5.0.0","wdio-geckodriver-service":"^5.0.1"},"dependencies":{"@msgpack/msgpack":"^2.8.0","eventemitter3":"^4.0.7","peerjs-js-binarypack":"^2.1.0","webrtc-adapter":"^9.0.0"},"alias":{"process":false,"buffer":false}}');class eN extends eM.EventEmitter{start(e,t){this._id=e;let n=`${this._baseUrl}&id=${e}&token=${t}`;!this._socket&&this._disconnected&&(this._socket=new WebSocket(n+"&version="+ez.version),this._disconnected=!1,this._socket.onmessage=e=>{let t;try{t=JSON.parse(e.data),eI.log("Server message received:",t)}catch(t){eI.log("Invalid server message",e.data);return}this.emit(M.Message,t)},this._socket.onclose=e=>{this._disconnected||(eI.log("Socket closed.",e),this._cleanup(),this._disconnected=!0,this.emit(M.Disconnected))},this._socket.onopen=()=>{this._disconnected||(this._sendQueuedMessages(),eI.log("Socket open"),this._scheduleHeartbeat())})}_scheduleHeartbeat(){this._wsPingTimer=setTimeout(()=>{this._sendHeartbeat()},this.pingInterval)}_sendHeartbeat(){if(!this._wsOpen()){eI.log("Cannot send heartbeat, because socket closed");return}let e=JSON.stringify({type:O.Heartbeat});this._socket.send(e),this._scheduleHeartbeat()}_wsOpen(){return!!this._socket&&1===this._socket.readyState}_sendQueuedMessages(){let e=[...this._messagesQueue];for(let t of(this._messagesQueue=[],e))this.send(t)}send(e){if(this._disconnected)return;if(!this._id){this._messagesQueue.push(e);return}if(!e.type){this.emit(M.Error,"Invalid message");return}if(!this._wsOpen())return;let t=JSON.stringify(e);this._socket.send(t)}close(){this._disconnected||(this._cleanup(),this._disconnected=!0)}_cleanup(){this._socket&&(this._socket.onopen=this._socket.onmessage=this._socket.onclose=null,this._socket.close(),this._socket=void 0),clearTimeout(this._wsPingTimer)}constructor(e,t,n,r,i,o=5e3){super(),this.pingInterval=o,this._disconnected=!0,this._messagesQueue=[],this._baseUrl=(e?"wss://":"ws://")+t+":"+n+r+"peerjs?key="+i}}class e${startConnection(e){let t=this._startPeerConnection();if(this.connection.peerConnection=t,this.connection.type===w.Media&&e._stream&&this._addTracksToConnection(e._stream,t),e.originator){let n=this.connection,r={ordered:!!e.reliable},i=t.createDataChannel(n.label,r);n._initializeDataChannel(i),this._makeOffer()}else this.handleSDP("OFFER",e.sdp)}_startPeerConnection(){eI.log("Creating RTCPeerConnection.");let e=new RTCPeerConnection(this.connection.provider.options.config);return this._setupListeners(e),e}_setupListeners(e){let t=this.connection.peer,n=this.connection.connectionId,r=this.connection.type,i=this.connection.provider;eI.log("Listening for ICE candidates."),e.onicecandidate=e=>{e.candidate&&e.candidate.candidate&&(eI.log(`Received ICE candidates for ${t}:`,e.candidate),i.socket.send({type:O.Candidate,payload:{candidate:e.candidate,type:r,connectionId:n},dst:t}))},e.oniceconnectionstatechange=()=>{switch(e.iceConnectionState){case"failed":eI.log("iceConnectionState is failed, closing connections to "+t),this.connection.emitError(D.NegotiationFailed,"Negotiation of connection to "+t+" failed."),this.connection.close();break;case"closed":eI.log("iceConnectionState is closed, closing connections to "+t),this.connection.emitError(D.ConnectionClosed,"Connection to "+t+" closed."),this.connection.close();break;case"disconnected":eI.log("iceConnectionState changed to disconnected on the connection with "+t);break;case"completed":e.onicecandidate=()=>{}}this.connection.emit("iceStateChanged",e.iceConnectionState)},eI.log("Listening for data channel"),e.ondatachannel=e=>{eI.log("Received data channel");let r=e.channel;i.getConnection(t,n)._initializeDataChannel(r)},eI.log("Listening for remote stream"),e.ontrack=e=>{eI.log("Received remote stream");let r=e.streams[0],o=i.getConnection(t,n);o.type===w.Media&&this._addStreamToMediaConnection(r,o)}}cleanup(){eI.log("Cleaning up PeerConnection to "+this.connection.peer);let e=this.connection.peerConnection;if(!e)return;this.connection.peerConnection=null,e.onicecandidate=e.oniceconnectionstatechange=e.ondatachannel=e.ontrack=()=>{};let t="closed"!==e.signalingState,n=!1,r=this.connection.dataChannel;r&&(n=!!r.readyState&&"closed"!==r.readyState),(t||n)&&e.close()}async _makeOffer(){let e=this.connection.peerConnection,t=this.connection.provider;try{let n=await e.createOffer(this.connection.options.constraints);eI.log("Created offer."),this.connection.options.sdpTransform&&"function"==typeof this.connection.options.sdpTransform&&(n.sdp=this.connection.options.sdpTransform(n.sdp)||n.sdp);try{await e.setLocalDescription(n),eI.log("Set localDescription:",n,`for:${this.connection.peer}`);let r={sdp:n,type:this.connection.type,connectionId:this.connection.connectionId,metadata:this.connection.metadata};if(this.connection.type===w.Data){let e=this.connection;r={...r,label:e.label,reliable:e.reliable,serialization:e.serialization}}t.socket.send({type:O.Offer,payload:r,dst:this.connection.peer})}catch(e){"OperationError: Failed to set local offer sdp: Called in wrong state: kHaveRemoteOffer"!=e&&(t.emitError(E.WebRTC,e),eI.log("Failed to setLocalDescription, ",e))}}catch(e){t.emitError(E.WebRTC,e),eI.log("Failed to createOffer, ",e)}}async _makeAnswer(){let e=this.connection.peerConnection,t=this.connection.provider;try{let n=await e.createAnswer();eI.log("Created answer."),this.connection.options.sdpTransform&&"function"==typeof this.connection.options.sdpTransform&&(n.sdp=this.connection.options.sdpTransform(n.sdp)||n.sdp);try{await e.setLocalDescription(n),eI.log("Set localDescription:",n,`for:${this.connection.peer}`),t.socket.send({type:O.Answer,payload:{sdp:n,type:this.connection.type,connectionId:this.connection.connectionId},dst:this.connection.peer})}catch(e){t.emitError(E.WebRTC,e),eI.log("Failed to setLocalDescription, ",e)}}catch(e){t.emitError(E.WebRTC,e),eI.log("Failed to create answer, ",e)}}async handleSDP(e,t){t=new RTCSessionDescription(t);let n=this.connection.peerConnection,r=this.connection.provider;eI.log("Setting remote description",t);try{await n.setRemoteDescription(t),eI.log(`Set remoteDescription:${e} for:${this.connection.peer}`),"OFFER"===e&&await this._makeAnswer()}catch(e){r.emitError(E.WebRTC,e),eI.log("Failed to setRemoteDescription, ",e)}}async handleCandidate(e){eI.log("handleCandidate:",e);try{await this.connection.peerConnection.addIceCandidate(e),eI.log(`Added ICE candidate for:${this.connection.peer}`)}catch(e){this.connection.provider.emitError(E.WebRTC,e),eI.log("Failed to handleCandidate, ",e)}}_addTracksToConnection(e,t){if(eI.log(`add tracks from stream ${e.id} to peer connection`),!t.addTrack)return eI.error("Your browser does't support RTCPeerConnection#addTrack. Ignored.");e.getTracks().forEach(n=>{t.addTrack(n,e)})}_addStreamToMediaConnection(e,t){eI.log(`add stream ${e.id} to media connection ${t.connectionId}`),t.addStream(e)}constructor(e){this.connection=e}}class eJ extends eM.EventEmitter{emitError(e,t){eI.error("Error:",t),this.emit("error",new eV(`${e}`,t))}}class eV extends Error{constructor(e,t){"string"==typeof t?super(t):(super(),Object.assign(this,t)),this.type=e}}class eG extends eJ{get open(){return this._open}constructor(e,t,n){super(),this.peer=e,this.provider=t,this.options=n,this._open=!1,this.metadata=n.metadata}}class eW extends eG{get type(){return w.Media}get localStream(){return this._localStream}get remoteStream(){return this._remoteStream}_initializeDataChannel(e){this.dataChannel=e,this.dataChannel.onopen=()=>{eI.log(`DC#${this.connectionId} dc connection success`),this.emit("willCloseOnRemote")},this.dataChannel.onclose=()=>{eI.log(`DC#${this.connectionId} dc closed for:`,this.peer),this.close()}}addStream(e){eI.log("Receiving stream",e),this._remoteStream=e,super.emit("stream",e)}handleMessage(e){let t=e.type,n=e.payload;switch(e.type){case O.Answer:this._negotiator.handleSDP(t,n.sdp),this._open=!0;break;case O.Candidate:this._negotiator.handleCandidate(n.candidate);break;default:eI.warn(`Unrecognized message type:${t} from peer:${this.peer}`)}}answer(e,t={}){if(this._localStream){eI.warn("Local stream already exists on this MediaConnection. Are you answering a call twice?");return}for(let n of(this._localStream=e,t&&t.sdpTransform&&(this.options.sdpTransform=t.sdpTransform),this._negotiator.startConnection({...this.options._payload,_stream:e}),this.provider._getMessages(this.connectionId)))this.handleMessage(n);this._open=!0}close(){this._negotiator&&(this._negotiator.cleanup(),this._negotiator=null),this._localStream=null,this._remoteStream=null,this.provider&&(this.provider._removeConnection(this),this.provider=null),this.options&&this.options._stream&&(this.options._stream=null),this.open&&(this._open=!1,super.emit("close"))}constructor(e,t,n){super(e,t,n),this._localStream=this.options._stream,this.connectionId=this.options.connectionId||eW.ID_PREFIX+ex.randomToken(),this._negotiator=new e$(this),this._localStream&&this._negotiator.startConnection({_stream:this._localStream,originator:!0})}}eW.ID_PREFIX="mc_";class eH{_buildRequest(e){let t=this._options.secure?"https":"http",{host:n,port:r,path:i,key:o}=this._options,s=new URL(`${t}://${n}:${r}${i}${o}/${e}`);return s.searchParams.set("ts",`${Date.now()}${Math.random()}`),s.searchParams.set("version",ez.version),fetch(s.href,{referrerPolicy:this._options.referrerPolicy})}async retrieveId(){try{let e=await this._buildRequest("id");if(200!==e.status)throw Error(`Error. Status:${e.status}`);return e.text()}catch(t){eI.error("Error retrieving ID",t);let e="";throw"/"===this._options.path&&this._options.host!==ex.CLOUD_HOST&&(e=" If you passed in a `path` to your self-hosted PeerServer, you'll also need to pass in that same path when creating a new Peer."),Error("Could not get an ID from the server."+e)}}async listAllPeers(){try{let e=await this._buildRequest("peers");if(200!==e.status){if(401===e.status){let e="";throw e=this._options.host===ex.CLOUD_HOST?"It looks like you're using the cloud server. You can email team@peerjs.com to enable peer listing for your API key.":"You need to enable `allow_discovery` on your self-hosted PeerServer to use this feature.",Error("It doesn't look like you have permission to list peers IDs. "+e)}throw Error(`Error. Status:${e.status}`)}return e.json()}catch(e){throw eI.error("Error retrieving list peers",e),Error("Could not get list peers from the server."+e)}}constructor(e){this._options=e}}class eY extends eG{get type(){return w.Data}_initializeDataChannel(e){this.dataChannel=e,this.dataChannel.onopen=()=>{eI.log(`DC#${this.connectionId} dc connection success`),this._open=!0,this.emit("open")},this.dataChannel.onmessage=e=>{eI.log(`DC#${this.connectionId} dc onmessage:`,e.data)},this.dataChannel.onclose=()=>{eI.log(`DC#${this.connectionId} dc closed for:`,this.peer),this.close()}}close(e){if(e?.flush){this.send({__peerData:{type:"close"}});return}this._negotiator&&(this._negotiator.cleanup(),this._negotiator=null),this.provider&&(this.provider._removeConnection(this),this.provider=null),this.dataChannel&&(this.dataChannel.onopen=null,this.dataChannel.onmessage=null,this.dataChannel.onclose=null,this.dataChannel=null),this.open&&(this._open=!1,super.emit("close"))}send(e,t=!1){if(!this.open){this.emitError(x.NotOpenYet,"Connection is not open. You should listen for the `open` event before sending messages.");return}return this._send(e,t)}async handleMessage(e){let t=e.payload;switch(e.type){case O.Answer:await this._negotiator.handleSDP(e.type,t.sdp);break;case O.Candidate:await this._negotiator.handleCandidate(t.candidate);break;default:eI.warn("Unrecognized message type:",e.type,"from peer:",this.peer)}}constructor(e,t,n){super(e,t,n),this.connectionId=this.options.connectionId||eY.ID_PREFIX+eE(),this.label=this.options.label||this.connectionId,this.reliable=!!this.options.reliable,this._negotiator=new e$(this),this._negotiator.startConnection(this.options._payload||{originator:!0,reliable:this.reliable})}}eY.ID_PREFIX="dc_",eY.MAX_BUFFERED_AMOUNT=8388608;class eK extends eY{get bufferSize(){return this._bufferSize}_initializeDataChannel(e){super._initializeDataChannel(e),this.dataChannel.binaryType="arraybuffer",this.dataChannel.addEventListener("message",e=>this._handleDataMessage(e))}_bufferedSend(e){(this._buffering||!this._trySend(e))&&(this._buffer.push(e),this._bufferSize=this._buffer.length)}_trySend(e){if(!this.open)return!1;if(this.dataChannel.bufferedAmount>eY.MAX_BUFFERED_AMOUNT)return this._buffering=!0,setTimeout(()=>{this._buffering=!1,this._tryBuffer()},50),!1;try{this.dataChannel.send(e)}catch(e){return eI.error(`DC#:${this.connectionId} Error when sending:`,e),this._buffering=!0,this.close(),!1}return!0}_tryBuffer(){if(!this.open||0===this._buffer.length)return;let e=this._buffer[0];this._trySend(e)&&(this._buffer.shift(),this._bufferSize=this._buffer.length,this._tryBuffer())}close(e){if(e?.flush){this.send({__peerData:{type:"close"}});return}this._buffer=[],this._bufferSize=0,super.close()}constructor(...e){super(...e),this._buffer=[],this._bufferSize=0,this._buffering=!1}}class eX extends eK{close(e){super.close(e),this._chunkedData={}}_handleDataMessage({data:e}){let t=i(e),n=t.__peerData;if(n){if("close"===n.type){this.close();return}this._handleChunk(t);return}this.emit("data",t)}_handleChunk(e){let t=e.__peerData,n=this._chunkedData[t]||{data:[],count:0,total:e.total};if(n.data[e.n]=new Uint8Array(e.data),n.count++,this._chunkedData[t]=n,n.total===n.count){delete this._chunkedData[t];let e=function(e){let t=0;for(let n of e)t+=n.byteLength;let n=new Uint8Array(t),r=0;for(let t of e)n.set(t,r),r+=t.byteLength;return n}(n.data);this._handleDataMessage({data:e})}}_send(e,t){let n=o(e);if(n instanceof Promise)return this._send_blob(n);if(!t&&n.byteLength>this.chunker.chunkedMTU){this._sendChunks(n);return}this._bufferedSend(n)}async _send_blob(e){let t=await e;if(t.byteLength>this.chunker.chunkedMTU){this._sendChunks(t);return}this._bufferedSend(t)}_sendChunks(e){let t=this.chunker.chunk(e);for(let e of(eI.log(`DC#${this.connectionId} Try to send ${t.length} chunks...`),t))this.send(e,!0)}constructor(e,t,r){super(e,t,r),this.chunker=new n,this.serialization=I.Binary,this._chunkedData={}}}class eq extends eK{_handleDataMessage({data:e}){super.emit("data",e)}_send(e,t){this._bufferedSend(e)}constructor(...e){super(...e),this.serialization=I.None}}class eQ extends eK{_handleDataMessage({data:e}){let t=this.parse(this.decoder.decode(e)),n=t.__peerData;if(n&&"close"===n.type){this.close();return}this.emit("data",t)}_send(e,t){let n=this.encoder.encode(this.stringify(e));if(n.byteLength>=ex.chunkedMTU){this.emitError(x.MessageToBig,"Message too big for JSON channel");return}this._bufferedSend(n)}constructor(...e){super(...e),this.serialization=I.JSON,this.encoder=new TextEncoder,this.decoder=new TextDecoder,this.stringify=JSON.stringify,this.parse=JSON.parse}}class eZ extends eJ{get id(){return this._id}get options(){return this._options}get open(){return this._open}get socket(){return this._socket}get connections(){let e=Object.create(null);for(let[t,n]of this._connections)e[t]=n;return e}get destroyed(){return this._destroyed}get disconnected(){return this._disconnected}_createServerConnection(){let e=new eN(this._options.secure,this._options.host,this._options.port,this._options.path,this._options.key,this._options.pingInterval);return e.on(M.Message,e=>{this._handleMessage(e)}),e.on(M.Error,e=>{this._abort(E.SocketError,e)}),e.on(M.Disconnected,()=>{this.disconnected||(this.emitError(E.Network,"Lost connection to server."),this.disconnect())}),e.on(M.Close,()=>{this.disconnected||this._abort(E.SocketClosed,"Underlying socket is already closed.")}),e}_initialize(e){this._id=e,this.socket.start(e,this._options.token)}_handleMessage(e){let t=e.type,n=e.payload,r=e.src;switch(t){case O.Open:this._lastServerId=this.id,this._open=!0,this.emit("open",this.id);break;case O.Error:this._abort(E.ServerError,n.msg);break;case O.IdTaken:this._abort(E.UnavailableID,`ID "${this.id}" is taken`);break;case O.InvalidKey:this._abort(E.InvalidKey,`API KEY "${this._options.key}" is invalid`);break;case O.Leave:eI.log(`Received leave message from ${r}`),this._cleanupPeer(r),this._connections.delete(r);break;case O.Expire:this.emitError(E.PeerUnavailable,`Could not connect to peer ${r}`);break;case O.Offer:{let e=n.connectionId,t=this.getConnection(r,e);if(t&&(t.close(),eI.warn(`Offer received for existing Connection ID:${e}`)),n.type===w.Media){let i=new eW(r,this,{connectionId:e,_payload:n,metadata:n.metadata});t=i,this._addConnection(r,t),this.emit("call",i)}else if(n.type===w.Data){let i=new this._serializers[n.serialization](r,this,{connectionId:e,_payload:n,metadata:n.metadata,label:n.label,serialization:n.serialization,reliable:n.reliable});t=i,this._addConnection(r,t),this.emit("connection",i)}else{eI.warn(`Received malformed connection type:${n.type}`);return}for(let n of this._getMessages(e))t.handleMessage(n);break}default:{if(!n){eI.warn(`You received a malformed message from ${r} of type ${t}`);return}let i=n.connectionId,o=this.getConnection(r,i);o&&o.peerConnection?o.handleMessage(e):i?this._storeMessage(i,e):eI.warn("You received an unrecognized message:",e)}}}_storeMessage(e,t){this._lostMessages.has(e)||this._lostMessages.set(e,[]),this._lostMessages.get(e).push(t)}_getMessages(e){let t=this._lostMessages.get(e);return t?(this._lostMessages.delete(e),t):[]}connect(e,t={}){if(t={serialization:"default",...t},this.disconnected){eI.warn("You cannot connect to a new Peer because you called .disconnect() on this Peer and ended your connection with the server. You can create a new Peer to reconnect, or call reconnect on this peer if you believe its ID to still be available."),this.emitError(E.Disconnected,"Cannot connect to new Peer after disconnecting from server.");return}let n=new this._serializers[t.serialization](e,this,t);return this._addConnection(e,n),n}call(e,t,n={}){if(this.disconnected){eI.warn("You cannot connect to a new Peer because you called .disconnect() on this Peer and ended your connection with the server. You can create a new Peer to reconnect."),this.emitError(E.Disconnected,"Cannot connect to new Peer after disconnecting from server.");return}if(!t){eI.error("To call a peer, you must provide a stream from your browser's `getUserMedia`.");return}let r=new eW(e,this,{...n,_stream:t});return this._addConnection(e,r),r}_addConnection(e,t){eI.log(`add connection ${t.type}:${t.connectionId} to peerId:${e}`),this._connections.has(e)||this._connections.set(e,[]),this._connections.get(e).push(t)}_removeConnection(e){let t=this._connections.get(e.peer);if(t){let n=t.indexOf(e);-1!==n&&t.splice(n,1)}this._lostMessages.delete(e.connectionId)}getConnection(e,t){let n=this._connections.get(e);if(!n)return null;for(let e of n)if(e.connectionId===t)return e;return null}_delayedAbort(e,t){setTimeout(()=>{this._abort(e,t)},0)}_abort(e,t){eI.error("Aborting!"),this.emitError(e,t),this._lastServerId?this.disconnect():this.destroy()}destroy(){this.destroyed||(eI.log(`Destroy peer with ID:${this.id}`),this.disconnect(),this._cleanup(),this._destroyed=!0,this.emit("close"))}_cleanup(){for(let e of this._connections.keys())this._cleanupPeer(e),this._connections.delete(e);this.socket.removeAllListeners()}_cleanupPeer(e){let t=this._connections.get(e);if(t)for(let e of t)e.close()}disconnect(){if(this.disconnected)return;let e=this.id;eI.log(`Disconnect peer with ID:${e}`),this._disconnected=!0,this._open=!1,this.socket.close(),this._lastServerId=e,this._id=null,this.emit("disconnected",e)}reconnect(){if(this.disconnected&&!this.destroyed)eI.log(`Attempting reconnection to server with ID ${this._lastServerId}`),this._disconnected=!1,this._initialize(this._lastServerId);else if(this.destroyed)throw Error("This peer cannot reconnect to the server. It has already been destroyed.");else if(this.disconnected||this.open)throw Error(`Peer ${this.id} cannot reconnect because it is not disconnected from the server!`);else eI.error("In a hurry? We're still trying to make the initial connection!")}listAllPeers(e=e=>{}){this._api.listAllPeers().then(t=>e(t)).catch(e=>this._abort(E.ServerError,e))}constructor(e,t){let n;if(super(),this._serializers={raw:eq,json:eQ,binary:eX,"binary-utf8":eX,default:eX},this._id=null,this._lastServerId=null,this._destroyed=!1,this._disconnected=!1,this._open=!1,this._connections=new Map,this._lostMessages=new Map,e&&e.constructor==Object?t=e:e&&(n=e.toString()),t={debug:0,host:ex.CLOUD_HOST,port:ex.CLOUD_PORT,path:"/",key:eZ.DEFAULT_KEY,token:ex.randomToken(),config:ex.defaultConfig,referrerPolicy:"strict-origin-when-cross-origin",serializers:{},...t},this._options=t,this._serializers={...this._serializers,...this.options.serializers},"/"===this._options.host&&(this._options.host=window.location.hostname),this._options.path&&("/"!==this._options.path[0]&&(this._options.path="/"+this._options.path),"/"!==this._options.path[this._options.path.length-1]&&(this._options.path+="/")),void 0===this._options.secure&&this._options.host!==ex.CLOUD_HOST?this._options.secure=ex.isSecure():this._options.host==ex.CLOUD_HOST&&(this._options.secure=!0),this._options.logFunction&&eI.setLogFunction(this._options.logFunction),eI.logLevel=this._options.debug||0,this._api=new eH(t),this._socket=this._createServerConnection(),!ex.supports.audioVideo&&!ex.supports.data){this._delayedAbort(E.BrowserIncompatible,"The current browser does not support WebRTC");return}if(n&&!ex.validateId(n)){this._delayedAbort(E.InvalidID,`ID "${n}" is invalid`);return}n?this._initialize(n):this._api.retrieveId().then(e=>this._initialize(e)).catch(e=>this._abort(E.ServerError,e))}}eZ.DEFAULT_KEY="peerjs",window.peerjs={Peer:eZ,util:ex},window.Peer=eZ})();
+//# sourceMappingURL=peerjs.min.js.map
+
+</script>
+<script>
+(function () {
+  'use strict';
+
+  /* ═════════════════ 0. 작은 도우미 ═════════════════ */
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const rand = (n) => Math.floor(Math.random() * n);
+  const pick = (a) => a[rand(a.length)];
+  const fmtTime = (ts) => {
+    const d = new Date(ts || Date.now());
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  };
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 사생활 보호 모드 등 */ } }
+  };
+  let toastTimer = 0;
+  function toast(text) {
+    const el = $('#toast');
+    el.textContent = text;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+  }
+
+  /* ═════════════════ 1. 캐릭터 카탈로그 & SVG ═════════════════ */
+  const CHARACTERS = [
+    { id: 'bear', name: '곰', kind: 'bear' },
+    { id: 'rabbit', name: '토끼', kind: 'rabbit' },
+    { id: 'cat', name: '고양이', kind: 'cat' },
+    { id: 'dog', name: '강아지', kind: 'dog' },
+    { id: 'chick', name: '병아리', kind: 'chick' },
+    { id: 'panda', name: '판다', kind: 'panda' },
+    { id: 'fox', name: '여우', kind: 'fox' },
+    { id: 'blob', name: '말랑이', kind: 'blob' }
+  ];
+  const CHAR_MAP = {};
+  CHARACTERS.forEach((c) => { CHAR_MAP[c.id] = c; });
+
+  const PALETTE = {
+    bear:   { fur: '#d8a97c', fur2: '#c1905f', inner: '#f7dfc6', belly: '#f0d2b1', cheeks: '#f79fb6' },
+    rabbit: { fur: '#fdf5f8', fur2: '#f0dfe7', inner: '#ffc2d5', belly: '#ffffff', cheeks: '#ffabc4' },
+    cat:    { fur: '#f8b972', fur2: '#e59a48', inner: '#ffe3c8', belly: '#fff0de', cheeks: '#ffa9a0' },
+    dog:    { fur: '#efd3a8', fur2: '#d8ae76', inner: '#fff3e0', belly: '#fff6e8', cheeks: '#f9a8a8' },
+    chick:  { fur: '#ffd95e', fur2: '#f0bd35', inner: '#fff2b8', belly: '#fff0a8', cheeks: '#ffab8f' },
+    panda:  { fur: '#ffffff', fur2: '#3b3b46', inner: '#5d5d6b', belly: '#ffffff', cheeks: '#ffb0c2' },
+    fox:    { fur: '#f4924f', fur2: '#db7432', inner: '#fff1e4', belly: '#fff4ea', cheeks: '#ff9f9f' },
+    blob:   { fur: '#a9d9ff', fur2: '#84c4f4', inner: '#e9f7ff', belly: '#d9efff', cheeks: '#ffa6c6' }
+  };
+
+  /**
+   * 캐릭터 SVG를 만든다. 표정은 CSS 클래스로 제어:
+   *  .eyes  (깜빡임)  .mouth-closed / .mouth-open  (말할 때)
+   */
+  function charSVG(cid, opts) {
+    const c = CHAR_MAP[cid] || CHARACTERS[0];
+    const k = c.kind;
+    const P = PALETTE[k];
+    const o = opts || {};
+    let ears = '';
+
+    if (k === 'bear' || k === 'panda') {
+      const ec = k === 'panda' ? '#3b3b46' : P.fur;
+      const ic = k === 'panda' ? '#63636f' : P.inner;
+      ears = `<circle cx="29" cy="32" r="14.5" fill="${ec}"/><circle cx="29" cy="32" r="7.5" fill="${ic}"/>
+              <circle cx="91" cy="32" r="14.5" fill="${ec}"/><circle cx="91" cy="32" r="7.5" fill="${ic}"/>`;
+    } else if (k === 'rabbit') {
+      ears = `<g transform="rotate(-9 44 16)"><ellipse cx="44" cy="16" rx="11" ry="29" fill="${P.fur}" stroke="#efe0e8" stroke-width="1.5"/><ellipse cx="44" cy="17" rx="5.4" ry="20" fill="${P.inner}"/></g>
+              <g transform="rotate(9 76 16)"><ellipse cx="76" cy="16" rx="11" ry="29" fill="${P.fur}" stroke="#efe0e8" stroke-width="1.5"/><ellipse cx="76" cy="17" rx="5.4" ry="20" fill="${P.inner}"/></g>`;
+    } else if (k === 'cat') {
+      ears = `<path d="M31 46 L28 10 L60 32 Z" fill="${P.fur}"/><path d="M36 42 L35 20 L52 33 Z" fill="${P.inner}"/>
+              <path d="M89 46 L92 10 L60 32 Z" fill="${P.fur}"/><path d="M84 42 L85 20 L68 33 Z" fill="${P.inner}"/>`;
+    } else if (k === 'fox') {
+      ears = `<path d="M30 48 L20 6 L62 30 Z" fill="${P.fur2}"/><path d="M34 42 L29 18 L54 32 Z" fill="${P.inner}"/>
+              <path d="M90 48 L100 6 L58 30 Z" fill="${P.fur2}"/><path d="M86 42 L91 18 L66 32 Z" fill="${P.inner}"/>`;
+    } else if (k === 'dog') {
+      ears = `<ellipse cx="22" cy="62" rx="13" ry="26" fill="${P.fur2}" transform="rotate(-12 22 62)"/>
+              <ellipse cx="98" cy="62" rx="13" ry="26" fill="${P.fur2}" transform="rotate(12 98 62)"/>`;
+    } else if (k === 'chick') {
+      ears = `<path d="M60 30 q-7 -16 5 -21 q-1 11 7 11 q-3 10 -12 10 Z" fill="${P.fur2}"/>`;
+    } else if (k === 'blob') {
+      ears = `<path d="M60 34 q-2 -14 4 -18" stroke="${P.fur2}" stroke-width="3" fill="none" stroke-linecap="round"/>
+              <path d="M64 12 q3 -5 8 -2 q5 -3 6 3 q3 5 -4 8 q-6 3 -10 -9 Z" fill="#ff9dc0"/>`;
+    }
+
+    const head = k === 'blob'
+      ? `<path d="M60 24 c24 0 42 18 42 41 c0 22 -19 36 -42 36 c-23 0 -42 -14 -42 -36 c0 -23 18 -41 42 -41 Z" fill="${P.fur}"/>`
+      : `<circle cx="60" cy="66" r="36.5" fill="${P.fur}"${k === 'panda' ? ' stroke="#eee6e6" stroke-width="1.5"' : ''}/>`;
+
+    const eyeY = k === 'blob' ? 67 : 66;
+    const eyeFill = k === 'panda' ? '#ffffff' : '#3a2f33';
+    const pupil = k === 'panda' ? '<circle cx="46" cy="66" r="3.1" fill="#3b3b46"/><circle cx="74" cy="66" r="3.1" fill="#3b3b46"/>' : '';
+    const patches = k === 'panda'
+      ? `<ellipse cx="46" cy="66" rx="10" ry="11" fill="#3b3b46" transform="rotate(-14 46 66)"/>
+         <ellipse cx="74" cy="66" rx="10" ry="11" fill="#3b3b46" transform="rotate(14 74 66)"/>` : '';
+
+    const eyes = `<g class="eyes">
+        <ellipse cx="46" cy="${eyeY}" rx="4.6" ry="6" fill="${eyeFill}"/>
+        <ellipse cx="74" cy="${eyeY}" rx="4.6" ry="6" fill="${eyeFill}"/>
+        ${pupil}
+        <circle cx="47.6" cy="${eyeY - 2.4}" r="1.6" fill="#fff"/>
+        <circle cx="75.6" cy="${eyeY - 2.4}" r="1.6" fill="#fff"/>
+      </g>`;
+
+    const muzzle = k === 'fox'
+      ? `<ellipse cx="60" cy="86" rx="17" ry="11.5" fill="#fff6ee"/>`
+      : '';
+
+    const face = `
+      ${patches}
+      ${eyes}
+      <ellipse cx="33" cy="79" rx="6.6" ry="4" fill="${P.cheeks}" opacity=".75"/>
+      <ellipse cx="87" cy="79" rx="6.6" ry="4" fill="${P.cheeks}" opacity=".75"/>
+      ${k === 'chick' ? `<path d="M60 74 l7 5 l-7 5 l-7 -5 Z" fill="#f2913c"/>` : `<ellipse cx="60" cy="74.5" rx="3.1" ry="2.3" fill="#b3788c"/>`}
+      <path class="mouth-closed" d="M52 81 q8 7.5 16 0" fill="none" stroke="#7a5a63" stroke-width="2.6" stroke-linecap="round"/>
+      <g class="mouth-open" opacity="0">
+        <ellipse cx="60" cy="83" rx="7.5" ry="6.5" fill="#b8506c"/>
+        <ellipse cx="60" cy="86.5" rx="4.4" ry="2.6" fill="#ff9db4"/>
+      </g>`;
+
+    const whiskers = k === 'cat'
+      ? `<g stroke="#c9a06a" stroke-width="1.6" stroke-linecap="round" opacity=".9">
+           <path d="M24 72 L10 68"/><path d="M24 78 L10 79"/>
+           <path d="M96 72 L110 68"/><path d="M96 78 L110 79"/>
+         </g>` : '';
+
+    const body = `
+      <ellipse cx="60" cy="108" rx="26" ry="23" fill="${P.fur}"/>
+      <ellipse cx="60" cy="108" rx="16" ry="15" fill="${P.belly}"/>
+      <ellipse cx="34" cy="104" rx="7" ry="10" fill="${P.fur2}" opacity=".85"/>
+      <ellipse cx="86" cy="104" rx="7" ry="10" fill="${P.fur2}" opacity=".85"/>
+      <ellipse cx="48" cy="129" rx="9.5" ry="5.5" fill="${P.fur2}" opacity=".9"/>
+      <ellipse cx="72" cy="129" rx="9.5" ry="5.5" fill="${P.fur2}" opacity=".9"/>`;
+
+    const cls = o.cls ? ' class="' + o.cls + '"' : '';
+    return `<svg viewBox="0 0 120 138" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${c.name} 캐릭터"${cls}>
+      ${ears}${body}${head}${muzzle}${face}${whiskers}
+    </svg>`;
+  }
+
+  /* ═════════════════ 2. 상태 ═════════════════ */
+  const state = {
+    me: { id: null, nick: '', char: store.get('mongle:char', 'bear') },
+    room: null,
+    role: null,          // 'host' | 'guest' | 'demo'
+    peers: new Map(),    // id -> {id, nick, char, x, y}
+    seen: new Set(),
+    seenOrder: [],
+    counter: 0,
+    joined: false,
+    demo: false,
+    connected: false,
+    typingTimers: new Map(),
+    unread: 0
+  };
+  const actors = new Map();  // id -> {el, bubble, emote, typing, bodyWrap, nameEl, bubbleTimer, typingTimer}
+
+  const SLOTS = [
+    { x: 22, y: 84 }, { x: 40, y: 78 }, { x: 60, y: 85 }, { x: 78, y: 78 },
+    { x: 88, y: 87 }, { x: 14, y: 90 }, { x: 32, y: 90 }, { x: 66, y: 90 }, { x: 84, y: 91 }
+  ];
+  const STAND_MIN = 72, STAND_MAX = 91;
+
+  /* ═════════════════ 3. 로비: 캐릭터 선택 ═════════════════ */
+  const charGrid = $('#charGrid');
+  function renderCharGrid() {
+    charGrid.innerHTML = CHARACTERS.map((c) => `
+      <button type="button" class="char-opt" data-char="${c.id}" aria-pressed="${c.id === state.me.char}" title="${c.name}">
+        ${charSVG(c.id)}
+        <span class="cname">${c.name}</span>
+      </button>`).join('');
+  }
+  function selectChar(cid, silent) {
+    if (!CHAR_MAP[cid]) return;
+    state.me.char = cid;
+    store.set('mongle:char', cid);
+    $$('.char-opt', charGrid).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.char === cid)));
+    const cm = CHAR_MAP[cid];
+    $('#charHelp').textContent = cm.name + ' 친구와 함께 가요! 말할 때 입이 움직여요.';
+    if (!silent) {
+      const btn = $('.char-opt[data-char="' + cid + '"]', charGrid);
+      if (btn) { btn.style.animation = 'none'; void btn.offsetWidth; btn.style.animation = 'pokePop .45s cubic-bezier(.2,1.6,.4,1)'; }
+      if (state.joined && state.me.id) { setMyChar(cid); }
+    }
+  }
+  charGrid.addEventListener('click', (e) => {
+    const b = e.target.closest('.char-opt');
+    if (b) selectChar(b.dataset.char);
+  });
+
+  /* ═════════════════ 4. 무대: 캐릭터 그리기 ═════════════════ */
+  const stageEl = $('#stage');
+  const actorsEl = $('#actors');
+  const fxEl = $('#fx');
+
+  function actorSize() {
+    const w = stageEl.clientWidth;
+    const h = stageEl.clientHeight;
+    if (w < 420 || h < 300) return 76;
+    if (w < 620) return 88;
+    if (w < 900) return 100;
+    if (w < 1200) return 118;
+    if (w < 1500) return 134;
+    return 144;
+  }
+
+  function ensureActor(p, opts) {
+    const o = opts || {};
+    let a = actors.get(p.id);
+    if (a) {
+      if (p.nick && a.nameEl.textContent !== p.nick) a.nameEl.textContent = p.nick;
+      if (p.char && a.charId !== p.char) {
+        a.charId = p.char;
+        a.svgWrap.innerHTML = charSVG(p.char);
+      }
+      setActorPos(p.id, p.x, p.y);
+      return a;
+    }
+    const el = document.createElement('div');
+    el.className = 'actor enter-pop' + (p.id === state.me.id ? ' is-me me-label' : '');
+    el.dataset.id = p.id;
+    el.style.setProperty('--aw', actorSize() + 'px');
+    el.style.left = (p.x == null ? 50 : p.x) + '%';
+    el.style.top = (p.y == null ? 82 : p.y) + '%';
+    el.innerHTML = `
+      <div class="body-wrap">
+        <div class="svg-wrap">${charSVG(p.char || 'bear')}</div>
+        <div class="typing" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="emote" aria-hidden="true"></div>
+        <div class="sb" role="status"></div>
+        <div class="shadow" aria-hidden="true"></div>
+        <div class="nametag"></div>
+      </div>`;
+    const a2 = {
+      el,
+      svgWrap: $('.svg-wrap', el),
+      bodyWrap: $('.body-wrap', el),
+      bubble: $('.sb', el),
+      emote: $('.emote', el),
+      typing: $('.typing', el),
+      nameEl: $('.nametag', el),
+      charId: p.char || 'bear',
+      bubbleTimer: 0,
+      emoteTimer: 0
+    };
+    a2.nameEl.textContent = p.nick || '손님';
+    el.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      if (p.id === state.me.id) greet();
+      else showBubble(p.id, (p.nick || '손님') + ' 님에게 👋');
+    });
+    actorsEl.appendChild(el);
+    actors.set(p.id, a2);
+    const empty = $('.empty-note', stageEl);
+    if (empty) empty.remove();
+    return a2;
+  }
+
+  function setActorPos(id, x, y) {
+    const a = actors.get(id);
+    if (!a) return;
+    if (x == null || y == null) return;
+    a.el.style.left = clamp(x, 6, 94) + '%';
+    a.el.style.top = clamp(y, STAND_MIN, STAND_MAX) + '%';
+  }
+
+  function removeActor(id) {
+    const a = actors.get(id);
+    if (!a) return;
+    actors.delete(id);
+    a.el.style.transition = 'opacity .3s, transform .3s';
+    a.el.style.opacity = '0';
+    a.el.style.transform = 'translate(-50%,-100%) scale(.85)';
+    setTimeout(() => a.el.remove(), 320);
+  }
+
+  function renderStageEmpty() {
+    if (actorsEl.children.length) return;
+    const d = document.createElement('div');
+    d.className = 'empty-note';
+    d.innerHTML = '아직 아무도 없어요 🫧<br>초대 링크를 복사해서 친구를 불러 보세요!';
+    stageEl.appendChild(d);
+  }
+
+  /* 말풍선 */
+  function placeBubble(a) {
+    // 1) 무대 밖으로 나가지 않게 좌우 보정
+    const br = a.bubble.getBoundingClientRect();
+    const sr = stageEl.getBoundingClientRect();
+    let dx = 0;
+    if (br.left < sr.left + 10) dx = (sr.left + 10) - br.left;
+    else if (br.right > sr.right - 10) dx = (sr.right - 10) - br.right;
+    if (dx) {
+      const cur = parseFloat(a.bubble.style.getPropertyValue('--shift')) || 0;
+      a.bubble.style.setProperty('--shift', (cur + dx) + 'px');
+    }
+    // 2) 다른 말풍선과 겹치면 위로 살짝 올리기
+    const others = Array.from(document.querySelectorAll('.actor .sb.show')).filter((o) => o !== a.bubble);
+    for (let i = 0; i < 3; i++) {
+      const r = a.bubble.getBoundingClientRect();
+      const clash = others.some((o) => {
+        const q = o.getBoundingClientRect();
+        return !(r.right < q.left - 4 || r.left > q.right + 4 || r.bottom < q.top - 4 || r.top > q.bottom + 4);
+      });
+      if (!clash) break;
+      const lift = (parseFloat(a.bubble.style.getPropertyValue('--lift')) || 0) + 36;
+      a.bubble.style.setProperty('--lift', lift + 'px');
+    }
+  }
+
+  function showBubble(id, text, opts) {
+    const a = actors.get(id);
+    if (!a || !text) return;
+    const o = opts || {};
+    a.bubble.textContent = text;
+    a.bubble.classList.toggle('sys', !!o.sys);
+    a.bubble.style.setProperty('--shift', '0px');
+    a.bubble.style.setProperty('--lift', '0px');
+    a.bubble.classList.add('show');
+    if (!o.sys) {
+      a.el.classList.add('talking');
+      a.el.classList.remove('glow');
+      void a.el.offsetWidth;
+      a.el.classList.add('glow');
+    }
+    requestAnimationFrame(() => placeBubble(a));
+    setTimeout(() => { if (a.bubble.classList.contains('show')) placeBubble(a); }, 330);
+    const dur = o.dur || clamp(1800 + text.length * 130, 4200, 11000);
+    clearTimeout(a.bubbleTimer);
+    a.bubbleTimer = setTimeout(() => {
+      a.bubble.classList.remove('show');
+      a.el.classList.remove('talking');
+    }, dur);
+  }
+
+  /* 이펙트(하트·음표·반짝이) */
+  const FX_GLYPHS = ['💛', '💖', '✨', '🎵', '💫', '🌸'];
+  function burst(id, glyphs, count) {
+    const a = actors.get(id);
+    if (!a) return;
+    const ar = a.el.getBoundingClientRect();
+    const sr = stageEl.getBoundingClientRect();
+    const cx = ar.left - sr.left + ar.width / 2;
+    const cy = ar.top - sr.top + ar.height * 0.25;
+    const n = count || 6;
+    for (let i = 0; i < n; i++) {
+      const s = document.createElement('span');
+      s.className = 'fx-emoji';
+      s.textContent = glyphs ? pick(glyphs) : pick(FX_GLYPHS);
+      s.style.left = (cx + (Math.random() * 44 - 22)) + 'px';
+      s.style.top = (cy + Math.random() * 16) + 'px';
+      s.style.setProperty('--dx', (Math.random() * 60 - 30) + 'px');
+      s.style.setProperty('--rot', (Math.random() * 40 - 20) + 'deg');
+      s.style.fontSize = (16 + Math.random() * 12) + 'px';
+      s.style.animationDelay = (i * 60) + 'ms';
+      fxEl.appendChild(s);
+      setTimeout(() => s.remove(), 1800 + i * 60);
+    }
+  }
+
+  function jump(id) {
+    const a = actors.get(id);
+    if (!a) return;
+    a.el.classList.remove('jump');
+    void a.el.offsetWidth;
+    a.el.classList.add('jump');
+    setTimeout(() => a.el.classList.remove('jump'), 700);
+  }
+  function joy(id) {
+    const a = actors.get(id);
+    if (!a) return;
+    a.el.classList.add('joy');
+    setTimeout(() => a.el.classList.remove('joy'), 1400);
+  }
+  function showEmote(id, glyph) {
+    const a = actors.get(id);
+    if (!a) return;
+    a.emote.textContent = glyph;
+    a.emote.classList.add('show');
+    clearTimeout(a.emoteTimer);
+    a.emoteTimer = setTimeout(() => a.emote.classList.remove('show'), 1500);
+  }
+
+  /* ═════════════════ 5. 대화 기록 ═════════════════ */
+  const logEl = $('#log');
+  function logNearBottom() {
+    return logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 130;
+  }
+  function scrollLog(toBottom) {
+    if (!toBottom) return;
+    logEl.scrollTop = logEl.scrollHeight;
+    requestAnimationFrame(() => { logEl.scrollTop = logEl.scrollHeight; });
+  }
+  function addLog(e) {
+    const empty = $('.log-empty', logEl);
+    if (empty) empty.remove();
+    const row = document.createElement('div');
+
+    if (e.type === 'sys') {
+      row.className = 'msg sys';
+      row.textContent = e.text;
+      logEl.appendChild(row);
+      scrollLog(true);
+      return row;
+    }
+
+    row.className = 'msg' + (e.type === 'react' ? ' react' : '') + (e.mine ? ' mine' : '');
+    const av = document.createElement('div');
+    av.className = 'av';
+    av.innerHTML = charSVG(e.char || 'bear');
+
+    const body = document.createElement('div');
+    body.className = 'body';
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    const nick = document.createElement('span');
+    nick.className = 'nick';
+    nick.textContent = e.nick || '손님';
+    meta.appendChild(nick);
+    if (e.mine) {
+      const b = document.createElement('span');
+      b.className = 'badge-me';
+      b.textContent = '나';
+      meta.appendChild(b);
+    }
+    const time = document.createElement('span');
+    time.className = 'time';
+    time.textContent = fmtTime(e.ts);
+    meta.appendChild(time);
+
+    const text = document.createElement('div');
+    text.className = 'text';
+    if (e.type === 'react') {
+      const big = document.createElement('span');
+      big.className = 'big';
+      big.textContent = e.emoji || '✨';
+      const say = document.createElement('span');
+      say.textContent = e.text || '';
+      text.appendChild(big);
+      text.appendChild(say);
+    } else {
+      text.textContent = e.text;
+    }
+
+    body.appendChild(meta);
+    body.appendChild(text);
+    row.appendChild(av);
+    row.appendChild(body);
+
+    const stick = logNearBottom();
+    logEl.appendChild(row);
+    scrollLog(stick);
+    if (!e.mine) {
+      row.classList.add('fresh');
+      setTimeout(() => row.classList.remove('fresh'), 1500);
+    }
+    while (logEl.children.length > 400) logEl.removeChild(logEl.firstChild);
+    return row;
+  }
+
+  function visualAlert() {
+    const side = $('.side');
+    side.classList.remove('alert');
+    void side.offsetWidth;
+    side.classList.add('alert');
+    setTimeout(() => side.classList.remove('alert'), 1200);
+    if (document.hidden) {
+      state.unread++;
+      document.title = '(' + state.unread + ') 새 메시지 · 몽글몽글 채팅방';
+    }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      state.unread = 0;
+      document.title = '몽글몽글 채팅방 · 캐릭터로 수다 떠는 라운지';
+    }
+  });
+
+  /* ═════════════════ 6. 리액션 ═════════════════ */
+  const REACTIONS = [
+    { key: 'hi', e: '👋', label: '인사', say: '안녕하세요! 👋', fx: ['👋', '✨'], move: 'wiggle' },
+    { key: 'lol', e: '😂', label: '빵터짐', say: 'ㅋㅋㅋ 😂', fx: ['😂', '💫'], joy: true, move: 'jump' },
+    { key: 'clap', e: '👏', label: '짝짝', say: '짝짝짝! 👏', fx: ['👏', '✨'], move: 'jump' },
+    { key: 'q', e: '🙋', label: '질문', say: '질문 있어요! 🙋', fx: ['🙋', '❓'], move: 'wiggle' },
+    { key: 'like', e: '❤️', label: '좋아요', say: '좋아요 ❤️', fx: ['❤️', '💖'], joy: true, move: 'jump' },
+    { key: 'yay', e: '🎉', label: '축하', say: '축하해요! 🎉', fx: ['🎉', '🎊', '✨'], joy: true, move: 'jump' },
+    { key: 'wait', e: '☕', label: '잠깐만', say: '잠깐만요 ☕', fx: ['☕', '💤'], move: 'wiggle' }
+  ];
+  const REACT_MAP = {};
+  REACTIONS.forEach((r) => { REACT_MAP[r.key] = r; });
+
+  function renderReactions() {
+    $('#reactions').innerHTML = REACTIONS.map((r) => `
+      <button type="button" class="react-btn" data-react="${r.key}" aria-label="${r.label} 리액션 보내기" title="${r.label}">
+        <span class="e" aria-hidden="true">${r.e}</span><span class="l">${r.label}</span>
+      </button>`).join('');
+  }
+  function playReaction(id, key) {
+    const r = REACT_MAP[key] || REACTIONS[0];
+    const a = actors.get(id);
+    if (a) {
+      if (r.move === 'jump') jump(id); else { a.el.classList.remove('wiggle'); void a.el.offsetWidth; a.el.classList.add('wiggle'); setTimeout(() => a.el.classList.remove('wiggle'), 760); }
+      if (r.joy) joy(id);
+      showEmote(id, r.e);
+      burst(id, r.fx);
+      showBubble(id, r.say, { dur: 4600 });
+    }
+    const p = state.peers.get(id);
+    addLog({ type: 'react', id, nick: (p && p.nick) || state.me.nick, char: (p && p.char) || state.me.char, emoji: r.e, text: r.label + ' 리액션', ts: Date.now(), mine: id === state.me.id });
+    if (id !== state.me.id) visualAlert();
+  }
+  $('#reactions').addEventListener('click', (e) => {
+    const b = e.target.closest('.react-btn');
+    if (!b || !state.joined) return;
+    const key = b.dataset.react;
+    playReaction(state.me.id, key);
+    broadcast({ t: 'react', key, nick: state.me.nick, char: state.me.char, ts: Date.now() });
+  });
+
+  /* ═════════════════ 7. 네트워크 (PeerJS P2P + 같은 브라우저 탭) ═════════════════ */
+  const CODE_ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  function newCode() {
+    let s = '';
+    for (let i = 0; i < 6; i++) s += CODE_ALPHA[rand(CODE_ALPHA.length)];
+    return s;
+  }
+  function randTag(n) {
+    let s = '';
+    for (let i = 0; i < n; i++) s += CODE_ALPHA[rand(CODE_ALPHA.length)];
+    return s;
+  }
+  const HOST_ID = (room) => 'mg' + room + 'HH';
+  const GUEST_ID = (room) => 'mg' + room + 'G' + randTag(4);
+
+  let peer = null;
+  let hostConn = null;
+  let guests = new Map();     // peerId -> DataConnection
+  let bc = null;
+  let retryTimer = 0;
+  let retryCount = 0;
+  let guestSeq = 0;
+
+  function setStatus(kind, text) {
+    const b = $('#statusBadge');
+    b.dataset.state = kind;
+    $('#statusText').textContent = text;
+  }
+
+  function openBC(room) {
+    closeBC();
+    try {
+      bc = new BroadcastChannel('mongle-' + room);
+      bc.onmessage = (ev) => deliver(ev.data, null);
+    } catch (e) { bc = null; }
+  }
+  function closeBC() {
+    if (bc) { try { bc.close(); } catch (e) { /* noop */ } bc = null; }
+  }
+
+  function markSeen(mid) {
+    state.seen.add(mid);
+    state.seenOrder.push(mid);
+    while (state.seenOrder.length > 800) state.seen.delete(state.seenOrder.shift());
+  }
+
+  function relay(msg, exceptPeerId) {
+    guests.forEach((conn, id) => {
+      if (id === exceptPeerId) return;
+      try { if (conn.open) conn.send(msg); } catch (e) { /* noop */ }
+    });
+  }
+
+  function broadcast(msg) {
+    msg.from = state.me.id;
+    msg.mid = msg.mid || (state.me.id + '-' + (++state.counter).toString(36) + '-' + Date.now().toString(36));
+    markSeen(msg.mid);
+    try { if (bc) bc.postMessage(msg); } catch (e) { /* noop */ }
+    if (state.role === 'host') relay(msg, null);
+    else if (state.role === 'guest' && hostConn && hostConn.open) {
+      try { hostConn.send(msg); } catch (e) { /* noop */ }
+    }
+  }
+
+  function deliver(msg, viaPeerId) {
+    if (!msg || typeof msg !== 'object' || !msg.t) return;
+    if (typeof msg.mid !== 'string') msg.mid = (msg.from || 'x') + '-' + Math.random().toString(36).slice(2);
+    if (msg.from && msg.from === state.me.id) return;
+    if (state.seen.has(msg.mid)) return;
+    markSeen(msg.mid);
+
+    // 같은 브라우저 탭에서 들린 경우(WebRTC가 막힌 환경에서도 대화가 이어짐)
+    if (viaPeerId === null && state.role !== 'demo') {
+      state.bcActive = true;
+      if (!state.connected) setStatus('local', '같은 기기 탭과 연결됨');
+    }
+
+    // 방장은 중계 허브: 손님끼리도 서로의 메시지를 받도록 전달
+    if (state.role === 'host' && guests.size) relay(msg, viaPeerId);
+
+    const from = msg.from;
+    switch (msg.t) {
+      case 'hello': {
+        ensurePeer({ id: from, nick: msg.nick, char: msg.char, x: msg.x, y: msg.y });
+        // 같은 브라우저 탭끼리는 P2P 없이도 서로를 알 수 있게 짧게 응답
+        if (Date.now() - (state.lastHelloReply || 0) > 4000) {
+          state.lastHelloReply = Date.now();
+          broadcast({ t: 'hello', nick: state.me.nick, char: state.me.char, x: state.me.x, y: state.me.y });
+        }
+        if (state.role === 'host' && viaPeerId) {
+          const list = roster();
+          const conn = guests.get(viaPeerId);
+          if (conn && conn.open) {
+            try {
+              conn.send({ t: 'roster', from: state.me.id, mid: 'r-' + Math.random().toString(36).slice(2), list });
+            } catch (e) { /* noop */ }
+          }
+        }
+        break;
+      }
+      case 'roster': {
+        if (Array.isArray(msg.list)) msg.list.forEach((p) => {
+          if (!p || !p.id) return;
+          if (p.id === state.me.id) {
+            // 방장이 정해 준 내 자리
+            if (!state.slotSet && typeof p.x === 'number') {
+              state.slotSet = true;
+              state.me.x = p.x; state.me.y = p.y;
+              const me = state.peers.get(state.me.id);
+              if (me) { me.x = p.x; me.y = p.y; }
+              setActorPos(state.me.id, p.x, p.y);
+            }
+          } else ensurePeer(p);
+        });
+        break;
+      }
+      case 'chat': {
+        ensurePeer({ id: from, nick: msg.nick, char: msg.char, x: msg.x, y: msg.y });
+        applyChat(from, msg);
+        break;
+      }
+      case 'react': {
+        ensurePeer({ id: from, nick: msg.nick, char: msg.char });
+        playReaction(from, msg.key);
+        break;
+      }
+      case 'move': {
+        const p = state.peers.get(from);
+        if (p) { p.x = msg.x; p.y = msg.y; p.seen = Date.now(); setActorPos(from, msg.x, msg.y); }
+        break;
+      }
+      case 'typing': {
+        const p = state.peers.get(from);
+        if (p) p.seen = Date.now();
+        showTyping(from, true);
+        break;
+      }
+      case 'bye': {
+        removePeer(from);
+        break;
+      }
+      case 'ping': {
+        const p = state.peers.get(from);
+        if (p) p.seen = Date.now();
+        break;
+      }
+    }
+  }
+
+  function roster() {
+    return Array.from(state.peers.values()).map((p) => ({ id: p.id, nick: p.nick, char: p.char, x: p.x, y: p.y }));
+  }
+
+  function freeSlot() {
+    const used = Array.from(state.peers.values()).filter((p) => typeof p.x === 'number');
+    for (const s of SLOTS) {
+      const taken = used.some((p) => Math.abs(p.x - s.x) < 3 && Math.abs(p.y - s.y) < 3);
+      if (!taken) return { x: s.x, y: s.y };
+    }
+    return { x: 20 + rand(60), y: 78 + rand(12) };
+  }
+
+  function ensurePeer(p) {
+    if (!p || !p.id) return null;
+    let cur = state.peers.get(p.id);
+    if (!cur) {
+      const slot = (typeof p.x === 'number' && typeof p.y === 'number') ? { x: p.x, y: p.y } : freeSlot();
+      cur = { id: p.id, nick: p.nick || '손님', char: p.char || 'bear', x: slot.x, y: slot.y, seen: Date.now() };
+      state.peers.set(p.id, cur);
+      ensureActor(cur);
+      updatePeople();
+      if (p.id !== state.me.id) {
+        addLog({ type: 'sys', text: '✨ ' + cur.nick + ' 님이 들어왔어요' });
+        showBubble(p.id, '안녕하세요! ' + cur.nick + ' 입니다 👋', { dur: 4200 });
+        burst(p.id, ['✨', '🫧']);
+      }
+    } else {
+      if (p.nick) cur.nick = p.nick;
+      if (p.char) cur.char = p.char;
+      if (typeof p.x === 'number' && typeof p.y === 'number') { cur.x = p.x; cur.y = p.y; }
+      cur.seen = Date.now();
+      ensureActor(cur);
+    }
+    return cur;
+  }
+
+  function removePeer(id) {
+    const p = state.peers.get(id);
+    if (!p || id === state.me.id) return;
+    state.peers.delete(id);
+    removeActor(id);
+    updatePeople();
+    addLog({ type: 'sys', text: '👋 ' + (p.nick || '손님') + ' 님이 나갔어요' });
+  }
+
+  function updatePeople() {
+    const n = state.peers.size + (state.peers.has(state.me.id) ? 0 : 1);
+    $('#peopleCount').textContent = n + '명';
+    const who = $('#whoRow');
+    const EMOJI = { bear: '🐻', rabbit: '🐰', cat: '🐱', dog: '🐶', chick: '🐥', panda: '🐼', fox: '🦊', blob: '🫧' };
+    const list = Array.from(state.peers.values()).slice(0, 7);
+    who.innerHTML = list.map((p) => `<span title="${(p.nick || '').replace(/"/g, '')}">${EMOJI[p.char] || '🐻'}</span>`).join('');
+  }
+
+  function showTyping(id, on) {
+    const a = actors.get(id);
+    if (!a) return;
+    a.typing.classList.add('show');
+    const t = state.typingTimers.get(id);
+    if (t) clearTimeout(t);
+    state.typingTimers.set(id, setTimeout(() => a.typing.classList.remove('show'), 2600));
+  }
+
+  /* 연결 만들기 */
+  function createPeer(id) {
+    if (typeof window.Peer !== 'function') return null;
+    try {
+      const p = new window.Peer(id, {
+        debug: 0,
+        config: {
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' }
+          ]
+        }
+      });
+      return p;
+    } catch (e) { return null; }
+  }
+
+  function banner(html, kind) {
+    const side = $('#sideBanner');
+    if (!side) return;
+    side.className = 'banner' + (kind === 'info' ? ' info' : '');
+    side.innerHTML = html;
+    side.classList.remove('hidden');
+  }
+  function hideBanner() {
+    const side = $('#sideBanner');
+    if (side) side.classList.add('hidden');
+  }
+
+  function startHosting(room) {
+    state.role = 'host';
+    state.room = room;
+    setStatus('connecting', '연결 중…');
+    hideBanner();
+    peer = createPeer(HOST_ID(room));
+    if (!peer) { fallbackLocal('실시간 연결을 쓸 수 없어요. 같은 브라우저 탭끼리만 연결됩니다.'); return; }
+    peer.on('open', () => {
+      state.connected = true;
+      retryCount = 0;
+      setStatus('connected', '연결됨 · 방장');
+      hostHeartbeat();
+    });
+    peer.on('connection', (conn) => {
+      conn.on('open', () => { guests.set(conn.peer, conn); });
+      conn.on('data', (m) => deliver(m, conn.peer));
+      conn.on('close', () => { guests.delete(conn.peer); removePeer(conn.peer); });
+      conn.on('error', () => { guests.delete(conn.peer); });
+    });
+    peer.on('disconnected', () => {
+      state.connected = false;
+      setStatus('reconnecting', '재연결 중…');
+      try { peer.reconnect(); } catch (e) { /* noop */ }
+    });
+    peer.on('error', (err) => {
+      const t = (err && err.type) || '';
+      if (t === 'unavailable-id') {
+        setStatus('error', '같은 코드 방이 이미 있어요');
+        banner('<b>이 방 코드는 이미 누군가 쓰고 있어요.</b> 나가서 새 방을 만들어 주세요.', 'info');
+      } else if (t === 'network' || t === 'server-error' || t === 'socket-error') {
+        setStatus('reconnecting', '재연결 중…');
+      }
+      console.warn('[mongle] peer error', t, err && err.message);
+    });
+    peer.on('close', () => { state.connected = false; });
+  }
+
+  function joinAsGuest(room) {
+    state.role = 'guest';
+    state.room = room;
+    setStatus('connecting', '방 찾는 중…');
+    hideBanner();
+    peer = createPeer(GUEST_ID(room));
+    if (!peer) { fallbackLocal('실시간 연결을 쓸 수 없어요. 같은 브라우저 탭끼리만 연결됩니다.'); return; }
+    peer.on('open', () => connectHost(room));
+    peer.on('disconnected', () => {
+      state.connected = false;
+      setStatus('reconnecting', '재연결 중…');
+      try { peer.reconnect(); } catch (e) { /* noop */ }
+    });
+    peer.on('error', (err) => {
+      const t = (err && err.type) || '';
+      if (t === 'peer-unavailable') {
+        scheduleRetry(room, '방을 찾는 중…');
+      } else if (t === 'network' || t === 'server-error' || t === 'socket-error') {
+        setStatus('reconnecting', '재연결 중…');
+      }
+      console.warn('[mongle] peer error', t, err && err.message);
+    });
+  }
+
+  function connectHost(room) {
+    if (!peer) return;
+    let conn;
+    try { conn = peer.connect(HOST_ID(room), { reliable: true, serialization: 'json' }); } catch (e) { scheduleRetry(room, '연결 재시도 중…'); return; }
+    hostConn = conn;
+    let opened = false;
+    const guard = setTimeout(() => {
+      if (opened) return;
+      setStatus('reconnecting', '연결이 지연되고 있어요');
+      banner('🕒 네트워크 사정으로 연결이 늦어지고 있어요. 잠시 후 다시 시도합니다. (사내 방화벽이 있으면 연결이 막힐 수 있어요)', 'info');
+      try { conn.close(); } catch (e) { /* noop */ }
+      scheduleRetry(room, '다시 연결하는 중…');
+    }, 9000);
+    conn.on('open', () => {
+      opened = true;
+      clearTimeout(guard);
+      state.connected = true;
+      retryCount = 0;
+      setStatus('connected', '연결됨');
+      hideBanner();
+      conn.send({
+        t: 'hello', from: state.me.id, mid: state.me.id + '-h' + Date.now().toString(36),
+        nick: state.me.nick, char: state.me.char, x: state.me.x, y: state.me.y
+      });
+    });
+    conn.on('data', (m) => deliver(m, null));
+    conn.on('close', () => {
+      clearTimeout(guard);
+      state.connected = false;
+      hostConn = null;
+      setStatus('reconnecting', '다시 연결하는 중…');
+      scheduleRetry(room, '방장과 연결이 끊겨 다시 연결하는 중…');
+    });
+    conn.on('error', () => {
+      clearTimeout(guard);
+      setStatus('reconnecting', '다시 연결하는 중…');
+      scheduleRetry(room, '방장과 연결이 끊겨 다시 연결하는 중…');
+    });
+  }
+
+  function scheduleRetry(room, note) {
+    if (retryTimer) return;
+    retryCount++;
+    if (retryCount > 8) {
+      setStatus('error', '연결할 수 없어요');
+      banner('<b>방에 연결하지 못했어요.</b> 방 코드를 확인하거나, 방장에게 새 링크를 받아 보세요.', 'info');
+      return;
+    }
+    setStatus('reconnecting', '재연결 중… (' + retryCount + '/8)');
+    banner('🔄 ' + note + ' 잠시만 기다려 주세요…');
+    const wait = Math.min(1200 * retryCount, 6000);
+    retryTimer = setTimeout(() => {
+      retryTimer = 0;
+      if (state.role === 'guest') {
+        if (!peer || peer.destroyed) { peer = createPeer(GUEST_ID(room)); if (peer) peer.on('open', () => connectHost(room)); }
+        else connectHost(room);
+      }
+    }, wait);
+  }
+
+  let heartbeatTimer = 0;
+  function hostHeartbeat() {
+    clearInterval(heartbeatTimer);
+    heartbeatTimer = setInterval(() => {
+      if (state.role !== 'host') return;
+      broadcast({ t: 'ping', nick: state.me.nick, char: state.me.char });
+    }, 12000);
+  }
+
+  function fallbackLocal(note) {
+    setStatus('local', '같은 기기에서만 연결');
+    banner('💡 ' + note, 'info');
+  }
+
+  function teardownNet() {
+    clearTimeout(retryTimer); retryTimer = 0;
+    clearInterval(heartbeatTimer);
+    retryCount = 0;
+    if (peer) { try { peer.destroy(); } catch (e) { /* noop */ } peer = null; }
+    hostConn = null;
+    guests.forEach((c) => { try { c.close(); } catch (e) { /* noop */ } });
+    guests = new Map();
+    closeBC();
+    state.connected = false;
+  }
+
+  /* ═════════════════ 8. 입장 / 이동 / 대화 ═════════════════ */
+  function makeSelfId(role) {
+    return 'me' + role + randTag(4) + Date.now().toString(36).slice(-3);
+  }
+
+  function enterRoom(role, room, opts) {
+    const o = opts || {};
+    state.joined = true;
+    state.role = role;
+    state.room = room;
+    state.slotSet = false;
+    state.seen.clear(); state.seenOrder = [];
+    state.peers.clear();
+    actors.forEach((a) => a.el.remove());
+    actors.clear();
+    logEl.innerHTML = '';
+
+    if (role === 'demo') {
+      state.me.id = 'me-demo';
+    } else {
+      state.me.id = makeSelfId(role === 'host' ? 'h' : 'g');
+    }
+    const slot = o.slot || { x: 50, y: 82 };
+    state.me.x = slot.x;
+    state.me.y = slot.y;
+
+    $('#lobby').classList.add('hidden');
+    $('#roomView').classList.remove('hidden');
+    $('#roomChip').classList.remove('hidden');
+    $('#roomCode').textContent = room;
+    $('#leaveBtn').classList.remove('hidden');
+    $('#statusBadge').classList.remove('hidden');
+    $('#brandSub').classList.remove('hidden');
+
+    const me = { id: state.me.id, nick: state.me.nick, char: state.me.char, x: state.me.x, y: state.me.y, seen: Date.now() };
+    state.peers.set(state.me.id, me);
+    ensureActor(me);
+    updatePeople();
+
+    if (role === 'demo') {
+      startDemo();
+    } else {
+      openBC(room);
+      if (role === 'host') startHosting(room);
+      else joinAsGuest(room);
+      addLog({ type: 'sys', text: role === 'host' ? '🏠 방을 만들었어요. 초대 링크를 복사해 친구를 불러 보세요!' : '🎟️ ' + room + ' 방에 들어왔어요. 반가워요!' });
+      // 누가 들어왔는지 서로 알리기 (같은 브라우저 탭에서도 즉시 발견)
+      [250, 1600, 4000].forEach((ms) => setTimeout(() => {
+        if (state.joined && state.role !== 'demo') {
+          broadcast({ t: 'hello', nick: state.me.nick, char: state.me.char, x: state.me.x, y: state.me.y });
+        }
+      }, ms));
+    }
+    setTimeout(() => { $('#msgInput').focus(); }, 350);
+    setTimeout(renderStageEmpty, 60);
+    setTimeout(fitActors, 90);
+    try { history.replaceState(null, '', location.pathname + '?room=' + room); } catch (e) { /* file:// 등 */ }
+  }
+
+  function leaveRoom() {
+    if (!state.joined) return;
+    if (state.role === 'demo') stopDemo();
+    else {
+      broadcast({ t: 'bye', nick: state.me.nick, char: state.me.char });
+      setTimeout(teardownNet, 120);
+    }
+    state.joined = false;
+    state.role = null;
+    state.room = null;
+    actors.forEach((a) => a.el.remove());
+    actors.clear();
+    state.peers.clear();
+    logEl.innerHTML = '';
+    $('#roomView').classList.add('hidden');
+    $('#lobby').classList.remove('hidden');
+    $('#roomChip').classList.add('hidden');
+    $('#leaveBtn').classList.add('hidden');
+    $('#statusBadge').classList.add('hidden');
+    $('#brandSub').classList.add('hidden');
+    hideBanner();
+    setStatus('local', '혼자 둘러보는 중');
+    try { history.replaceState(null, '', location.pathname); } catch (e) { /* file:// 등 */ }
+    updatePeople();
+  }
+
+  function moveMe(x, y) {
+    if (!state.joined) return;
+    state.me.x = clamp(x, 8, 92);
+    state.me.y = clamp(y, 70, 92);
+    const p = state.peers.get(state.me.id);
+    if (p) { p.x = state.me.x; p.y = state.me.y; }
+    setActorPos(state.me.id, state.me.x, state.me.y);
+  }
+
+  stageEl.addEventListener('click', (e) => {
+    if (!state.joined) return;
+    if (e.target.closest('.actor')) return;
+    const r = stageEl.getBoundingClientRect();
+    const x = ((e.clientX - r.left) / r.width) * 100;
+    const y = ((e.clientY - r.top) / r.height) * 100;
+    moveMe(x, y);
+    broadcast({ t: 'move', x: state.me.x, y: state.me.y });
+    burst(state.me.id, ['💨', '✨'], 3);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (!state.joined || !$('#roomView') || $('#roomView').classList.contains('hidden')) return;
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    const step = e.shiftKey ? 8 : 3;
+    let dx = 0, dy = 0;
+    if (e.key === 'ArrowLeft') dx = -step;
+    else if (e.key === 'ArrowRight') dx = step;
+    else if (e.key === 'ArrowUp') dy = -step;
+    else if (e.key === 'ArrowDown') dy = step;
+    else return;
+    e.preventDefault();
+    moveMe(state.me.x + dx, state.me.y + dy);
+    broadcast({ t: 'move', x: state.me.x, y: state.me.y });
+  });
+
+  let typingSent = 0;
+  let typingTimer = 0;
+  $('#msgInput').addEventListener('input', () => {
+    if (!state.joined) return;
+    const now = Date.now();
+    if (now - typingSent > 1200) {
+      typingSent = now;
+      broadcast({ t: 'typing', nick: state.me.nick, char: state.me.char });
+    }
+    clearTimeout(typingTimer);
+  });
+
+  function reactSentence(text) {
+    return text;
+  }
+
+  function sendChat(raw) {
+    const text = (raw || '').trim().slice(0, 200);
+    if (!text || !state.joined) return;
+    const ts = Date.now();
+    const msg = { t: 'chat', nick: state.me.nick, char: state.me.char, text, ts, x: state.me.x, y: state.me.y };
+    applyChat(state.me.id, msg);
+    broadcast(msg);
+  }
+
+  function applyChat(from, m) {
+    const p = state.peers.get(from);
+    const nick = (p && p.nick) || m.nick || '손님';
+    const char = (p && p.char) || m.char || 'bear';
+    showBubble(from, m.text);
+    jump(from);
+    burst(from, ['💬', '✨'], 2);
+    addLog({ type: 'chat', id: from, nick, char, text: m.text, ts: m.ts, mine: from === state.me.id });
+    if (from !== state.me.id) visualAlert();
+  }
+
+  function greet() {
+    showEmote(state.me.id, pick(['👋', '💛', '✨']));
+    burst(state.me.id, ['✨', '💛'], 4);
+    jump(state.me.id);
+  }
+
+  function setMyChar(cid) {
+    state.me.char = cid;
+    const me = state.peers.get(state.me.id);
+    if (me) me.char = cid;
+    const a = actors.get(state.me.id);
+    if (a) { a.charId = cid; a.svgWrap.innerHTML = charSVG(cid); }
+    burst(state.me.id, ['✨'], 4);
+    if (state.role !== 'demo') broadcast({ t: 'hello', nick: state.me.nick, char: cid, x: state.me.x, y: state.me.y });
+    toast(CHAR_MAP[cid].name + ' 친구로 변신!');
+  }
+
+  /* ═════════════════ 9. 혼자 체험(봇 친구) ═════════════════ */
+  const BOTS = [
+    { id: 'bot1', nick: '몽글이', char: 'panda', lines: ['반가워요! 🐼', '오늘 기분 어때요? 🌤️', '여기 분위기 너무 좋다 🫧', '같이 사진 찍어요? 📸'] },
+    { id: 'bot2', nick: '또리', char: 'rabbit', lines: ['안녕하세요! 🐰', 'ㅋㅋㅋ 저도요!', '좋아요 좋아요 💛', '잠깐 물 마시고 올게요 ☕', '점심 뭐 먹었어요? 🍚'] }
+  ];
+  const BOT_REPLIES = [
+    '오 좋아요! 👍', '맞아요 맞아요 😆', '몽글몽글~ ✨', '저도 그렇게 생각해요!',
+    '헤헤 고마워요 🥰', '재밌다! 다음엔 뭐 할까요?', '점심은 드셨어요? 🍱', '오늘도 화이팅! 💪'
+  ];
+  let demoInterval = 0;
+  function startDemo() {
+    state.demo = true;
+    setStatus('local', '혼자 체험 중 · 봇 친구');
+    hideBanner();
+    addLog({ type: 'sys', text: '🤖 혼자 체험 모드예요. 봇 친구들이 먼저 인사할 거예요. 방을 만들면 진짜 친구들과 대화할 수 있어요.' });
+    BOTS.forEach((b, i) => {
+      const p = ensurePeer({ id: b.id, nick: b.nick, char: b.char, x: [24, 76][i], y: [80, 78][i] });
+      if (p) { p.seen = Date.now(); p.bot = true; }
+    });
+    setTimeout(() => { applyChat('bot1', { t: 'chat', nick: '몽글이', char: 'panda', text: '안녕하세요! 🐼 여기 앉아도 될까요?', ts: Date.now() }); }, 700);
+    setTimeout(() => { applyChat('bot2', { t: 'chat', nick: '또리', char: 'rabbit', text: '저는 또리예요 🐰 반가워요!', ts: Date.now() }); }, 1900);
+    clearInterval(demoInterval);
+    demoInterval = setInterval(() => {
+      if (!state.demo) return;
+      const b = pick(BOTS);
+      const r = rand(10);
+      if (r < 5) playReaction(b.id, pick(REACTIONS).key);
+      else if (r < 8) {
+        const line = pick(b.lines);
+        applyChat(b.id, { t: 'chat', nick: b.nick, char: b.char, text: line, ts: Date.now() });
+      }
+      else {
+        const x = clamp((state.peers.get(b.id) || { x: 50 }).x + (rand(30) - 15), 12, 88);
+        const y = 80 + rand(9);
+        const p = state.peers.get(b.id);
+        if (p) { p.x = x; p.y = y; setActorPos(b.id, x, y); }
+      }
+    }, 7000);
+  }
+  function stopDemo() {
+    state.demo = false;
+    clearInterval(demoInterval);
+    BOTS.forEach((b) => { const p = state.peers.get(b.id); if (p) { state.peers.delete(b.id); removeActor(b.id); } });
+  }
+  function botReplyTo(text) {
+    if (!state.demo) return;
+    const b = pick(BOTS);
+    const t = setTimeout(() => {
+      if (!state.demo) return;
+      const reply = /[?？]$/.test(text) ? pick(['네! 저는 좋아요 😊', '음, 저도 궁금해요! 🤔', '그거 재밌겠네요 ✨']) : pick(BOT_REPLIES);
+      showTyping(b.id, true);
+      setTimeout(() => {
+        const p = state.peers.get(b.id);
+        applyChat(b.id, { t: 'chat', nick: b.nick, char: b.char, text: reply, ts: Date.now() });
+      }, 900);
+    }, 900 + rand(1200));
+    void t;
+  }
+
+  /* ═════════════════ 10. 초대 링크 & UI ═════════════════ */
+  function inviteLink(code) {
+    const base = location.origin && location.origin !== 'null'
+      ? location.origin + location.pathname
+      : location.href.split('?')[0].split('#')[0];
+    return base + '?room=' + code;
+  }
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).then(() => true).catch(() => fallbackCopy(text));
+    }
+    return Promise.resolve(fallbackCopy(text));
+  }
+  function fallbackCopy(text) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-1000px';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch (e) { return false; }
+  }
+
+  $('#copyBtn').addEventListener('click', () => {
+    if (!state.room) return;
+    copyText(inviteLink(state.room)).then((ok) => {
+      toast(ok ? '🔗 초대 링크를 복사했어요!' : '링크: ' + inviteLink(state.room));
+    });
+  });
+  $('#roomCode').addEventListener('click', () => {
+    if (!state.room) return;
+    copyText(state.room).then((ok) => toast(ok ? '🏷️ 방 코드 ' + state.room + ' 복사!' : '방 코드: ' + state.room));
+  });
+  $('#leaveBtn').addEventListener('click', () => {
+    leaveRoom();
+    toast('방에서 나왔어요. 언제든 다시 들어올 수 있어요!');
+  });
+
+  /* 방 안에서 캐릭터 변신 */
+  function renderDressup() {
+    $('#dressupGrid').innerHTML = CHARACTERS.map((c) => `
+      <button type="button" class="dressup-item" data-char="${c.id}" aria-pressed="${c.id === state.me.char}">
+        ${charSVG(c.id)}<span>${c.name}</span>
+      </button>`).join('');
+    $('#dressupNow').textContent = (CHAR_MAP[state.me.char] || CHARACTERS[0]).name;
+  }
+  function toggleDressup(force) {
+    const box = $('#dressup');
+    const open = force === undefined ? box.classList.contains('hidden') : force;
+    if (open) renderDressup();
+    box.classList.toggle('hidden', !open);
+    $('#dressupBtn').setAttribute('aria-expanded', String(open));
+  }
+  $('#dressupBtn').addEventListener('click', (e) => { e.stopPropagation(); toggleDressup(); });
+  $('#dressupGrid').addEventListener('click', (e) => {
+    const b = e.target.closest('.dressup-item');
+    if (!b) return;
+    setMyChar(b.dataset.char);
+    renderDressup();
+  });
+  document.addEventListener('click', (e) => {
+    if (!state.joined) return;
+    if (e.target.closest('#dressup') || e.target.closest('#dressupBtn')) return;
+    toggleDressup(false);
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') toggleDressup(false); });
+
+  /* 글자 크기 */
+  const SIZE_KEY = 'mongle:size';
+  function applySize(size) {
+    document.documentElement.dataset.size = size;
+    $$('.seg-btn').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.size === size)));
+    store.set(SIZE_KEY, size);
+    requestAnimationFrame(fitActors);
+  }
+  $$('.seg-btn').forEach((b) => b.addEventListener('click', () => applySize(b.dataset.size)));
+  function fitActors() {
+    const s = actorSize();
+    actors.forEach((a) => a.el.style.setProperty('--aw', s + 'px'));
+  }
+  window.addEventListener('resize', () => { fitActors(); });
+
+  /* ═════════════════ 11. 시작 ═════════════════ */
+  function boot() {
+    renderCharGrid();
+    selectChar(state.me.char, true);
+    renderReactions();
+    applySize(store.get(SIZE_KEY, 'normal'));
+
+    const savedNick = store.get('mongle:nick', '');
+    if (savedNick) $('#nickInput').value = savedNick;
+
+    const params = new URLSearchParams(location.search);
+    const room = (params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    if (room) {
+      $('#codeInput').value = room;
+      const help = $('.lobby-foot');
+      void help;
+      const chip = document.createElement('div');
+      chip.className = 'banner info';
+      chip.style.marginTop = '2px';
+      chip.innerHTML = '🎟️ 초대 링크로 들어왔어요! <b>' + room + '</b> 방 · 닉네임과 캐릭터만 고르면 바로 입장돼요.';
+      $('.lobby-card').prepend(chip);
+      setTimeout(() => $('#nickInput').focus(), 250);
+    }
+
+    // 저장된 닉네임으로 빠르게 입장
+    function readyNick() {
+      const nick = ($('#nickInput').value || '').trim().slice(0, 12);
+      if (!nick) { $('#nickInput').focus(); toast('닉네임을 먼저 적어 주세요!'); return null; }
+      state.me.nick = nick;
+      store.set('mongle:nick', nick);
+      return nick;
+    }
+
+    $('#createBtn').addEventListener('click', () => {
+      if (!readyNick()) return;
+      const code = newCode();
+      enterRoom('host', code, { slot: { x: 46, y: 84 } });
+      setTimeout(() => toast('🏠 방이 만들어졌어요! 초대 링크를 복사해 보세요.'), 400);
+    });
+
+    $('#joinBtn').addEventListener('click', () => {
+      if (!readyNick()) return;
+      const code = ($('#codeInput').value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+      if (code.length !== 6) { $('#codeInput').focus(); toast('방 코드 6자리를 입력해 주세요.'); return; }
+      const s = SLOTS[rand(SLOTS.length)];
+      enterRoom('guest', code, { slot: { x: s.x, y: s.y } });
+    });
+    $('#codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#joinBtn').click(); } });
+    $('#nickInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); const c = ($('#codeInput').value || '').trim(); if (c.length >= 6) $('#joinBtn').click(); else $('#createBtn').click(); }
+    });
+
+    $('#demoBtn').addEventListener('click', () => {
+      if (!readyNick()) return;
+      enterRoom('demo', 'DEMO01', { slot: { x: 50, y: 84 } });
+    });
+
+    $('#composer').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = $('#msgInput');
+      const v = input.value;
+      if (!v.trim()) return;
+      sendChat(v);
+      input.value = '';
+      input.focus();
+      if (state.demo) botReplyTo(v.trim());
+    });
+
+    window.addEventListener('beforeunload', () => {
+      if (state.joined && state.role && state.role !== 'demo') {
+        try { broadcast({ t: 'bye', nick: state.me.nick, char: state.me.char }); } catch (e) { /* noop */ }
+      }
+    });
+
+    updatePeople();
+    renderStageEmpty();
+
+    // 프리뷰(스크린샷용)·테스트용: ?preview=1 로 방 화면을 바로 열 수 있음
+    if (params.get('preview') === '1') {
+      state.me.nick = ($('#nickInput').value || '지혜').trim() || '지혜';
+      $('#nickInput').value = state.me.nick;
+      enterRoom('demo', 'PREVIEW', { slot: { x: 46, y: 84 } });
+      setTimeout(() => {
+        showBubble('bot1', '오늘 회의 끝나고 다 같이 갈까요? 🍜', { dur: 20000 });
+        showBubble('bot2', '좋아요! 저는 6시 반 가능해요 🙌', { dur: 20000 });
+        applyChat('bot1', { t: 'chat', nick: '몽글이', char: 'panda', text: '오늘 회의 끝나고 다 같이 갈까요? 🍜', ts: Date.now() });
+        applyChat('bot2', { t: 'chat', nick: '또리', char: 'rabbit', text: '좋아요! 저는 6시 반 가능해요 🙌', ts: Date.now() });
+        applyChat(state.me.id, { t: 'chat', nick: state.me.nick, char: state.me.char, text: '좋아요! 그럼 6시 반에 1층에서 봬요 🙂', ts: Date.now() });
+        showBubble(state.me.id, '좋아요! 그럼 6시 반에 1층에서 봬요 🙂', { dur: 20000 });
+      }, 900);
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+
+</script>
+</body>
+</html>
