@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>픽셀펫챗 · 작업표시줄 위 픽셀 친구들</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="glow" id="glow" aria-hidden="true"></div>
+  <div class="flash" id="flash" aria-hidden="true"></div>
+
+  <header class="topbar" data-interactive>
+    <button class="chip" id="roomChip" type="button" title="방 정보 열기">
+      <span class="dot" id="roomDot"></span>
+      <span id="roomLabel">혼자 데모</span>
+    </button>
+    <span class="hint" id="hint">Ctrl+Shift+Space 로 말 걸기</span>
+    <nav class="top-actions">
+      <button class="mini-btn" id="btnPets" type="button" title="캐릭터 바꾸기">🐾 캐릭터</button>
+      <button class="mini-btn" id="btnHistory" type="button" title="대화 기록">💬 기록</button>
+      <button class="mini-btn" id="btnRoom" type="button" title="방 만들기 · 입장">🚪 방</button>
+    </nav>
+  </header>
+
+  <main class="stage" id="stage" aria-live="polite"></main>
+
+  <div class="dock" data-interactive id="dock">
+    <div class="reactions" id="reactions" role="group" aria-label="빠른 리액션">
+      <button class="react-btn" type="button" data-react="👋" title="손 흔들기">👋</button>
+      <button class="react-btn" type="button" data-react="😂" title="웃기">😂</button>
+      <button class="react-btn" type="button" data-react="👏" title="박수">👏</button>
+      <button class="react-btn" type="button" data-react="🙋" title="손들기">🙋</button>
+      <button class="react-btn" type="button" data-react="❤️" title="하트">❤️</button>
+      <button class="react-btn" type="button" data-react="☕" title="커피 한잔">☕</button>
+    </div>
+    <form class="composer" id="composer" autocomplete="off">
+      <input id="input" class="input" type="text" maxlength="120" placeholder="하고 싶은 말을 적고 Enter" aria-label="메시지 입력">
+      <button class="send-btn" id="send" type="submit">보내기</button>
+    </form>
+  </div>
+
+  <aside class="panel" id="historyPanel" data-interactive aria-hidden="true">
+    <div class="panel-head">
+      <h2>대화 기록</h2>
+      <button class="icon-btn" id="historyClose" type="button" aria-label="기록 닫기">✕</button>
+    </div>
+    <ul class="history-list" id="historyList"></ul>
+    <p class="panel-empty" id="historyEmpty">아직 나눈 말이 없어요.<br>캐릭터를 클릭해 말을 걸어 보세요!</p>
+  </aside>
+
+  <section class="modal" id="roomModal" data-interactive aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>같이 떠드는 방</h2>
+        <button class="icon-btn" id="roomClose" type="button" aria-label="닫기">✕</button>
+      </div>
+
+      <div class="room-live" id="roomLive" hidden>
+        <p class="room-code-label">초대 코드</p>
+        <div class="room-code-row">
+          <strong class="room-code" id="roomCodeBig">------</strong>
+          <button class="mini-btn" id="copyCode" type="button">복사</button>
+        </div>
+        <p class="room-help">친구는 같은 앱에서 <b>🚪 방 → 코드로 입장</b>에 이 6자리를 넣으면 돼요.</p>
+        <ul class="roster" id="roster"></ul>
+        <button class="ghost-btn" id="leaveRoom" type="button">방 나가기</button>
+      </div>
+
+      <div class="room-setup" id="roomSetup">
+        <label class="field">
+          <span>내 이름</span>
+          <input id="nameInput" type="text" maxlength="12" placeholder="지혜">
+        </label>
+
+        <div class="room-actions">
+          <button class="big-btn" id="createRoom" type="button">
+            <span class="big-emoji">🏠</span>
+            <span><b>방 만들기</b><small>6자리 코드가 생겨요</small></span>
+          </button>
+          <div class="join-box">
+            <input id="codeInput" class="code-input" type="text" inputmode="numeric" maxlength="6" placeholder="123456" aria-label="초대 코드 6자리">
+            <button class="big-btn slim" id="joinRoom" type="button"><b>코드로 입장</b></button>
+          </div>
+          <button class="ghost-btn" id="demoMode" type="button">🐣 혼자 데모로 둘러보기 (봇 친구)</button>
+        </div>
+        <p class="net-status" id="netStatus">서버 없이 P2P로 연결돼요. 회원가입 없음!</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="modal" id="petModal" data-interactive aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>함께할 픽셀 친구</h2>
+        <button class="icon-btn" id="petClose" type="button" aria-label="닫기">✕</button>
+      </div>
+      <div class="pet-grid" id="petGrid"></div>
+      <label class="field narrow">
+        <span>내 이름</span>
+        <input id="petNameInput" type="text" maxlength="12" placeholder="지혜">
+      </label>
+    </div>
+  </section>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <script src="vendor/peerjs.min.js"></script>
+  <script src="characters.js"></script>
+  <script src="net.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

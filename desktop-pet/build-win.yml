@@ -1,0 +1,43 @@
+name: Build Windows portable exe
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'desktop-pet/**'
+      - '.github/workflows/build-win.yml'
+
+jobs:
+  build-win:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop-pet
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: desktop-pet/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Vendor PeerJS
+        run: npm run vendor
+
+      - name: Generate icon
+        run: npm run icon
+
+      - name: Build portable exe
+        run: npx electron-builder --win portable --x64
+
+      - name: Upload exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: PixelPetChat-portable-win-x64
+          path: desktop-pet/dist/*.exe
+          if-no-files-found: error

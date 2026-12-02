@@ -1,0 +1,60 @@
+{
+  "name": "pixel-pet-chat",
+  "productName": "PixelPetChat",
+  "version": "1.0.0",
+  "description": "작업표시줄 위 픽셀 도트 캐릭터 실시간 채팅 오버레이 (Windows 포터블)",
+  "main": "main.js",
+  "author": "박지혜",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "icon": "node scripts/make-icon.js",
+    "preview": "node scripts/serve.js 4173",
+    "dist:win": "electron-builder --win portable --x64",
+    "dist:dir": "electron-builder --dir",
+    "vendor": "node -e \"require('fs').copyFileSync('node_modules/peerjs/dist/peerjs.min.js','renderer/vendor/peerjs.min.js')\""
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
+    "peerjs": "1.5.4"
+  },
+  "build": {
+    "appId": "com.jihye.pixelpetchat",
+    "productName": "PixelPetChat",
+    "copyright": "© 2026 박지혜",
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico",
+      "artifactName": "PixelPetChat-${version}-portable-${arch}.${ext}"
+    },
+    "portable": {
+      "artifactName": "PixelPetChat-${version}-portable-${arch}.${ext}",
+      "requestExecutionLevel": "user"
+    },
+    "compression": "maximum",
+    "nsis": {
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico"
+    }
+  }
+}
