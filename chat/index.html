@@ -382,6 +382,8 @@
     scroll-behavior:smooth; overscroll-behavior:contain;
   }
   .log::before{content:""; flex:1 1 0; min-height:0}
+  .log.is-empty::before{display:none}
+  .log.is-empty .log-empty{margin:auto; max-width:260px}
   .log.flash::after{content:"";position:absolute;inset:0;pointer-events:none}
   .msg{
     display:grid; grid-template-columns:26px minmax(0,1fr); gap:8px; align-items:start; min-width:0; padding:7px 8px; border-radius:14px;
@@ -404,7 +406,7 @@
   }
   .msg.mine{background:#fffaf4;border-color:#ffe0c2}
   .msg .badge-me{font-size:10px;font-weight:900;color:#fff;background:var(--pink);border-radius:999px;padding:1px 6px}
-  .log-empty{color:var(--muted);font-size:13px;font-weight:700;text-align:center;padding:26px 12px;line-height:1.6}
+  .log-empty{color:var(--muted);font-size:13px;font-weight:700;text-align:center;padding:26px 12px;line-height:1.7}
 
   .reactions{display:flex;gap:4px;overflow-x:auto;padding:2px;scrollbar-width:none;min-width:0}
   .reactions::-webkit-scrollbar{display:none}
@@ -429,7 +431,7 @@
 
   /* 토스트 */
   .toast{
-    position:fixed; left:50%; bottom:clamp(16px,4vh,34px); transform:translate(-50%,20px); opacity:0; pointer-events:none;
+    position:fixed; left:50%; bottom:clamp(16px,4vh,34px); max-width:min(560px,88vw); transform:translate(-50%,20px); opacity:0; pointer-events:none;
     background:#2f2a30; color:#fff; font-size:13.5px; font-weight:800; padding:11px 18px; border-radius:999px;
     box-shadow:0 16px 32px rgba(0,0,0,.24); transition:.24s; z-index:60; max-width:90vw; text-align:center;
   }
@@ -472,6 +474,7 @@
     .room{grid-template-rows:minmax(190px,40vh) minmax(0,1fr)}
     .room{padding:6px}
     .side{gap:6px}
+    .toast{bottom:auto; top:calc(env(safe-area-inset-top, 0px) + 8px); max-width:calc(100% - 20px)}
     .side-head{padding:0 2px 5px}
     .side-head h2{font-size:13px}
   }
@@ -1040,9 +1043,23 @@
     logEl.scrollTop = logEl.scrollHeight;
     requestAnimationFrame(() => { logEl.scrollTop = logEl.scrollHeight; });
   }
+  function logHint() {
+    if ($('.log-empty', logEl)) return;
+    if ($$('.msg:not(.sys)', logEl).length) return;
+    const d = document.createElement('div');
+    d.className = 'log-empty';
+    d.innerHTML = '아직 대화가 없어요 🫧<br>아래 리액션 버튼으로 인사해 보거나,<br>첫 메시지를 보내 보세요!';
+    logEl.appendChild(d);
+    logEl.classList.add('is-empty');
+  }
+  function clearLogHint() {
+    const e = $('.log-empty', logEl);
+    if (e) e.remove();
+    logEl.classList.remove('is-empty');
+  }
+
   function addLog(e) {
-    const empty = $('.log-empty', logEl);
-    if (empty) empty.remove();
+    if (e.type !== 'sys') clearLogHint();
     const row = document.createElement('div');
 
     if (e.type === 'sys') {
@@ -1571,6 +1588,7 @@
     actors.forEach((a) => a.el.remove());
     actors.clear();
     logEl.innerHTML = '';
+    logEl.classList.remove('is-empty');
 
     if (role === 'demo') {
       state.me.id = 'me-demo';
@@ -1610,6 +1628,7 @@
     }
     setTimeout(() => { $('#msgInput').focus(); }, 350);
     setTimeout(renderStageEmpty, 60);
+    logHint();
     setTimeout(fitActors, 90);
     try { history.replaceState(null, '', location.pathname + '?room=' + room); } catch (e) { /* file:// 등 */ }
   }
@@ -1951,6 +1970,7 @@
 
     updatePeople();
     renderStageEmpty();
+    logHint();
 
     // 프리뷰(스크린샷용)·테스트용: ?preview=1 로 방 화면을 바로 열 수 있음
     if (params.get('preview') === '1') {
