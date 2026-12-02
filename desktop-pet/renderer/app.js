@@ -172,7 +172,7 @@
 
   function layoutPets() {
     Array.prototype.forEach.call(stage.children, function (el, i) {
-      el.style.setProperty('--lift', (i % 2 === 1 ? 34 : 0) + 'px');
+      el.style.setProperty('--lift', (i % 2 === 1 ? 24 : 0) + 'px');
     });
   }
 
@@ -223,6 +223,7 @@
 
     v.bubbleText.textContent = text;
     v.bubble.classList.toggle('emoji', !!opts.emoji);
+    v.bubble.classList.toggle('dense', !opts.emoji && text.length > 60);
     v.bubble.classList.toggle('from-other', !!opts.other);
     v.bubble.classList.add('on');
     v.bubble.classList.remove('shine');

@@ -142,7 +142,7 @@ button { font-family: var(--font); cursor: pointer; }
   left: 50%;
   transform: translateX(-50%) translateY(6px) scale(.85);
   transform-origin: 50% 100%;
-  width: max-content; max-width: 250px; min-width: 54px;
+  width: max-content; max-width: 270px; min-width: 54px;
   background: var(--cream);
   border: 3px solid var(--ink);
   border-radius: 7px;
@@ -195,6 +195,7 @@ button { font-family: var(--font); cursor: pointer; }
   from { background-position: 120% 0; }
   to   { background-position: -60% 0; }
 }
+.bubble.dense { font-size: 13px; line-height: 1.32; max-width: 292px; }
 .bubble.emoji { font-size: 30px; line-height: 1.1; padding: 5px 12px 7px; }
 .bubble.from-other { background: #F2FBF6; }
 
@@ -243,17 +244,22 @@ button { font-family: var(--font); cursor: pointer; }
 .send-btn:active { transform: translateY(2px); box-shadow: none; }
 
 /* ---------- 기록 패널 ---------- */
+.panel-clip {
+  position: absolute; top: 0; right: 0; bottom: 0; width: 348px;
+  overflow: hidden; pointer-events: none; z-index: 45;
+}
 .panel {
   position: absolute; right: 10px; top: 46px; bottom: 84px; width: 318px;
   background: var(--cream);
   border: 3px solid var(--ink); border-radius: 9px;
   box-shadow: 0 6px 0 var(--shadow), 0 16px 34px rgba(63,46,40,.2);
-  transform: translateX(calc(100% + 24px));
-  transition: transform .26s cubic-bezier(.3,.9,.3,1);
+  transform: translateX(calc(100% + 20px));
+  opacity: 0; pointer-events: none;
+  transition: transform .26s cubic-bezier(.3,.9,.3,1), opacity .2s;
   display: flex; flex-direction: column;
   z-index: 45;
 }
-.panel.open { transform: translateX(0); }
+.panel.open { transform: translateX(0); opacity: 1; pointer-events: auto; }
 .panel-head {
   display: flex; align-items: center; justify-content: space-between;
   padding: 8px 10px 8px 12px; border-bottom: 2px dashed #E4D6C4;

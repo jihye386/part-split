@@ -7,7 +7,7 @@ const path = require('path');
 const fs = require('fs');
 
 const WIN_W = 980;
-const WIN_H = 360;
+const WIN_H = 400;
 
 let win = null;
 let tray = null;
@@ -74,11 +74,15 @@ function createWindow() {
   win.setSkipTaskbar(true);
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 
-  win.once('ready-to-show', () => {
+  const reveal = () => {
+    if (!win || win.isDestroyed() || win.isVisible()) return;
     win.showInactive();
     win.setIgnoreMouseEvents(true, { forward: true });
     interactive = false;
-  });
+  };
+  win.once('ready-to-show', reveal);
+  // 투명 창은 ready-to-show가 늦거나 생략될 수 있어 한 번 더 확인한다.
+  win.webContents.once('did-finish-load', () => setTimeout(reveal, 350));
 
   win.on('close', (e) => {
     if (!quitting) {
