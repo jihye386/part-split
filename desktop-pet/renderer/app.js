@@ -7,7 +7,7 @@
 
   var PP = window.PixelPets;
   var api = window.petAPI || null;
-  var SCALE = 4;
+  var SCALE = 2.5;   // 32도트 × 2.5 = 80px — 작업표시줄 위에 아담하게
 
   var $ = function (sel) { return document.querySelector(sel); };
 
@@ -157,7 +157,7 @@
         phase: Math.random() * 40,
         nextBlink: performance.now() + 1200 + Math.random() * 3000,
         blinkUntil: 0, happyUntil: 0, waveUntil: 0,
-        nextWalk: performance.now() + 9000 + Math.random() * 14000,
+        nextWalk: performance.now() + 6000 + Math.random() * 9000,
         walkUntil: 0
       }
     };
@@ -176,10 +176,64 @@
     layoutPets();
   }
 
+  // 무대 전체 폭(작업표시줄 100%)에 캐릭터를 고르게 앉히고, 좌우 4~96%를 걸어다닐 수 있게 한다.
+  function stageLimits() {
+    var W = stage.clientWidth || window.innerWidth;
+    return { W: W, lo: Math.round(W * 0.04 + 44), hi: Math.round(W * 0.96 - 44), mid: W / 2 };
+  }
+
   function layoutPets() {
-    Array.prototype.forEach.call(stage.children, function (el, i) {
-      el.style.setProperty('--lift', (i % 2 === 1 ? 24 : 0) + 'px');
+    var pets = Array.prototype.slice.call(stage.children);
+    var n = pets.length;
+    if (!n) return;
+    var lim = stageLimits();
+    var gap = n > 1 ? Math.min(760, (lim.hi - lim.lo) / (n - 1)) : 0;
+    pets.forEach(function (el, i) {
+      var v = views.get(el.dataset.petId);
+      var home = Math.round(lim.mid + (i - (n - 1) / 2) * gap);
+      home = Math.max(lim.lo, Math.min(lim.hi, home));
+      if (v) {
+        // 배치가 바뀌면(창 크기·인원 변화) 새 자리로 정리하고 걷던 것은 멈춘다.
+        v.homeX = home;
+        v.posX = home;
+        v.targetX = home;
+        v.anim.walkUntil = 0;
+        v.el.classList.remove('face-left');
+        clampBubble(v);
+      }
+      el.style.setProperty('--x', home + 'px');
+      el.style.setProperty('--lift', (i % 2 === 1 ? 22 : 0) + 'px');
     });
+  }
+
+  // 말풍선이 창 밖으로 넘치면 안쪽으로 살짝 밀어 준다 (꼬리는 캐릭터를 계속 가리킴).
+  function clampBubble(v) {
+    var vw = window.innerWidth;
+    var pr = v.el.getBoundingClientRect();
+    var bw = v.bubble.offsetWidth || 0;
+    var center = pr.left + pr.width / 2;
+    var dx = 0;
+    if (center - bw / 2 < 6) dx = 6 - (center - bw / 2);
+    else if (center + bw / 2 > vw - 6) dx = (vw - 6) - (center + bw / 2);
+    v.bubble.style.setProperty('--shift', Math.round(dx) + 'px');
+  }
+
+  function startWalk(v, now) {
+    var a = v.anim;
+    var lim = stageLimits();
+    var home = v.homeX == null ? lim.mid : v.homeX;
+    var reach = 120 + Math.random() * 300;
+    var target = home + (Math.random() < 0.5 ? -reach : reach);
+    if (Math.random() < 0.32) target = home + (Math.random() * 2 - 1) * 80;
+    target = Math.max(lim.lo, Math.min(lim.hi, target));
+    var dist = Math.abs(target - v.posX);
+    if (dist < 24) {
+      a.nextWalk = now + 9000 + Math.random() * 12000;
+      return;
+    }
+    v.targetX = target;
+    a.walkUntil = now + Math.max(1800, (dist / 42) * 1000);
+    a.nextWalk = a.walkUntil + 15000 + Math.random() * 22000;
   }
 
   function selectPet(id) {
@@ -203,25 +257,35 @@
     var earTwitch = Math.floor(now / 2100 + a.phase) % 9 === 0;
     var bob = Math.floor(now / 640 + a.phase) % 2 === 0 ? 0 : 1;
 
-    // 가끔 작업표시줄 위를 조금 걷는다.
-    if (now > a.nextWalk && !talking) {
-      a.walkUntil = now + 2200;
-      a.nextWalk = now + 16000 + Math.random() * 18000;
-    }
+    // 가끔 작업표시줄 위를 좌우로 걸어 다닌다 (무대 4%~96%).
+    if (now > a.nextWalk && !talking && now >= a.walkUntil) startWalk(v, now);
     var walking = now < a.walkUntil;
     var step = 0;
+    var dt = Math.min(60, now - (a.lastFrame || now));
     if (walking) {
-      var phase = Math.floor(now / 220) % 4;
-      step = phase === 0 ? 1 : phase === 2 ? 2 : 0;
-      v.el.style.setProperty('--walk', (Math.floor(now / 700) % 2 ? 9 : 0) + 'px');
-    } else if (v.el.style.getPropertyValue('--walk')) {
-      v.el.style.setProperty('--walk', '0px');
+      var dx = v.targetX - v.posX;
+      if (Math.abs(dx) < 1.5) {
+        v.posX = v.targetX;
+        a.walkUntil = 0;
+        walking = false;
+      } else {
+        var dir = dx > 0 ? 1 : -1;
+        v.posX += dir * Math.min(Math.abs(dx), 42 * dt / 1000);
+        v.el.style.setProperty('--x', v.posX.toFixed(1) + 'px');
+        if (v.bubble.classList.contains('on')) clampBubble(v);
+        v.el.classList.toggle('face-left', dir < 0);
+        var phase = Math.floor(now / 200) % 4;
+        step = phase === 0 ? 1 : phase === 2 ? 2 : 0;
+      }
+    } else {
+      v.el.classList.remove('face-left');
     }
+    a.lastFrame = now;
 
     var ctx = v.ctx;
     ctx.clearRect(0, 0, PP.W * SCALE, PP.H * SCALE);
     ctx.save();
-    ctx.translate(0, -bob * SCALE * 0.6);
+    ctx.translate(0, -Math.round(bob * SCALE * 0.6));
     PP.paint(ctx, v.profile.species, { scale: SCALE, blink: blink, talk: talk, happy: happy, wave: wave, earTwitch: earTwitch, step: step });
     ctx.restore();
   }
@@ -242,6 +306,7 @@
     var v = views.get(id);
     if (!v) return;
 
+    v.bubble.style.setProperty('--shift', '0px');
     v.bubbleText.textContent = text;
     v.bubble.classList.toggle('emoji', !!opts.emoji);
     v.bubble.classList.toggle('dense', !opts.emoji && text.length > 60);
@@ -250,6 +315,7 @@
     v.bubble.classList.remove('shine');
     void v.bubble.offsetWidth;
     v.bubble.classList.add('shine');
+    clampBubble(v);
 
     state.talkUntil[id] = performance.now() + (opts.emoji ? 500 : Math.min(2600, 700 + text.length * 55));
 
@@ -294,7 +360,7 @@
       span.className = 'fx';
       span.innerHTML = pixelSvg(spec.kind, spec.color);
       span.style.left = (44 + Math.random() * 30) + '%';
-      span.style.bottom = (104 + Math.random() * 14) + 'px';
+      span.style.bottom = (72 + Math.random() * 14) + 'px';
       span.style.setProperty('--dx', (Math.random() * 34 - 17) + 'px');
       span.style.animationDelay = (i * 90) + 'ms';
       v.el.appendChild(span);
@@ -752,6 +818,7 @@
     if (!e.relatedTarget && !e.toElement) setInteractive(false);
   });
   window.addEventListener('blur', function () { setInteractive(false); });
+  window.addEventListener('resize', function () { layoutPets(); });
 
   /* ---------------- 시작 ---------------- */
 

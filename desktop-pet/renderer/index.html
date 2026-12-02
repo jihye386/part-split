@@ -10,22 +10,15 @@
   <div class="glow" id="glow" aria-hidden="true"></div>
   <div class="flash" id="flash" aria-hidden="true"></div>
 
-  <header class="topbar" data-interactive>
-    <button class="chip" id="roomChip" type="button" title="방 정보 열기">
-      <span class="dot" id="roomDot"></span>
-      <span id="roomLabel">혼자 데모</span>
-    </button>
-    <span class="hint" id="hint">Ctrl+Shift+Space 로 말 걸기</span>
-    <nav class="top-actions">
-      <button class="mini-btn" id="btnPets" type="button" title="캐릭터 바꾸기">🐾 캐릭터</button>
-      <button class="mini-btn" id="btnHistory" type="button" title="대화 기록">💬 기록</button>
-      <button class="mini-btn" id="btnRoom" type="button" title="방 만들기 · 입장">🚪 방</button>
-    </nav>
-  </header>
+  <span class="hint" id="hint">Ctrl+Shift+Space 로 말 걸기</span>
 
   <main class="stage" id="stage" aria-live="polite"></main>
 
   <div class="dock" data-interactive id="dock">
+    <button class="chip" id="roomChip" type="button" title="방 정보 열기">
+      <span class="dot" id="roomDot"></span>
+      <span id="roomLabel">혼자 데모</span>
+    </button>
     <div class="reactions" id="reactions" role="group" aria-label="빠른 리액션">
       <button class="react-btn" type="button" data-react="👋" title="손 흔들기">👋</button>
       <button class="react-btn" type="button" data-react="😂" title="웃기">😂</button>
@@ -38,6 +31,11 @@
       <input id="input" class="input" type="text" maxlength="120" placeholder="하고 싶은 말을 적고 Enter" aria-label="메시지 입력">
       <button class="send-btn" id="send" type="submit">보내기</button>
     </form>
+    <div class="dock-actions">
+      <button class="mini-btn" id="btnPets" type="button" title="캐릭터 바꾸기">🐾 캐릭터</button>
+      <button class="mini-btn" id="btnHistory" type="button" title="대화 기록">💬 기록</button>
+      <button class="mini-btn" id="btnRoom" type="button" title="방 만들기 · 입장">🚪 방</button>
+    </div>
   </div>
 
   <div class="panel-clip">

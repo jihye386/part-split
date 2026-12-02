@@ -6,8 +6,7 @@ const {
 const path = require('path');
 const fs = require('fs');
 
-const WIN_W = 980;
-const WIN_H = 400;
+const WIN_H = 330;
 
 let win = null;
 let tray = null;
@@ -36,15 +35,20 @@ function saveSettings(patch) {
 
 function placeWindow() {
   if (!win) return;
+  // 작업표시줄 전체 가로 폭을 쓰고, 높이는 말풍선+입력바가 들어가는 만큼만.
   const wa = screen.getPrimaryDisplay().workArea;
-  const x = Math.round(wa.x + wa.width - WIN_W - 12);
-  const y = Math.round(wa.y + wa.height - WIN_H - 4);
-  win.setBounds({ x: Math.max(wa.x, x), y: Math.max(wa.y, y), width: WIN_W, height: WIN_H });
+  win.setBounds({
+    x: Math.round(wa.x),
+    y: Math.round(wa.y + wa.height - WIN_H),
+    width: Math.round(wa.width),
+    height: WIN_H
+  });
 }
 
 function createWindow() {
+  const wa = screen.getPrimaryDisplay().workArea;
   win = new BrowserWindow({
-    width: WIN_W,
+    width: Math.round(wa.width),
     height: WIN_H,
     frame: false,
     transparent: true,

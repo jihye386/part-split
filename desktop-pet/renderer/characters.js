@@ -278,7 +278,11 @@
         var c = spr.cells[y * spr.w + x];
         if (!c) continue;
         ctx.fillStyle = c;
-        ctx.fillRect(x * scale, y * scale, scale, scale);
+        // 정수 배율이 아니어도 도트가 뭉개지지 않게 픽셀 경계에 맞춰 그린다.
+        var px = Math.round(x * scale), py = Math.round(y * scale);
+        var pw = Math.round((x + 1) * scale) - px;
+        var ph = Math.round((y + 1) * scale) - py;
+        ctx.fillRect(px, py, pw, ph);
       }
     }
   }
