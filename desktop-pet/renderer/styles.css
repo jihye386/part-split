@@ -20,7 +20,9 @@ html, body {
   margin: 0;
   width: 100%;
   height: 100%;
-  background: transparent;
+  /* 투명 오버레이: 어떤 경우에도 불투명 배경이 그려지지 않도록 */
+  background: transparent !important;
+  background-color: transparent !important;
   overflow: hidden;
   font-family: var(--font);
   color: var(--ink);
@@ -74,11 +76,15 @@ button { font-family: var(--font); cursor: pointer; }
 .mini-btn:active { transform: translateY(1px); box-shadow: 1px 1px 0 var(--shadow); }
 
 /* ---------- 캐릭터 무대 (작업표시줄 전체 폭) ---------- */
+/* 평소에는 입력 도크가 없으므로 캐릭터가 작업표시줄 바로 위에 앉는다.
+   도크가 열릴 때만 body.dock-open 으로 살짝 올라가 자리를 비켜 준다. */
 .stage {
-  position: absolute; left: 0; right: 0; bottom: 74px; top: 34px;
+  position: absolute; left: 0; right: 0; bottom: 6px; top: 30px;
   z-index: 10;
   pointer-events: none;
+  transition: bottom .2s cubic-bezier(.2,.9,.3,1);
 }
+body.dock-open .stage { bottom: 70px; }
 
 .pet {
   position: absolute;
@@ -91,7 +97,8 @@ button { font-family: var(--font); cursor: pointer; }
   pointer-events: auto;
   transition: translate .18s cubic-bezier(.2,.9,.3,1.4);
 }
-.pet:hover { translate: -50% -3px; }
+.pet:hover canvas { translate: 0 -2px; }
+/* 애완동물 자체가 아니라 캔버스만 살짝 들어 올린다(말풍선 높이는 항상 동일). */
 .pet.selected .name { background: var(--mint); }
 .pet.face-left canvas { scale: -1 1; }
 
@@ -103,7 +110,7 @@ button { font-family: var(--font); cursor: pointer; }
 }
 
 .pet canvas {
-  width: 80px; height: 80px;
+  width: 80px; height: auto;   /* 32×38 도트 → 80×95px (위쪽 여백 포함) */
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   pointer-events: none;
@@ -111,12 +118,13 @@ button { font-family: var(--font); cursor: pointer; }
 }
 
 .pet.jump canvas { animation: pixel-jump .62s steps(6); }
+/* 점프 높이는 말풍선 꼬리와 겹치지 않을 만큼만 (16px). */
 @keyframes pixel-jump {
   0%   { transform: translateY(0) scaleY(1); }
   15%  { transform: translateY(0) scaleY(.88) scaleX(1.06); }
-  45%  { transform: translateY(-26px) scaleY(1.04); }
-  70%  { transform: translateY(0) scaleY(.92) scaleX(1.05); }
-  85%  { transform: translateY(-6px) scaleY(1); }
+  45%  { transform: translateY(-16px) scaleY(1.03); }
+  70%  { transform: translateY(0) scaleY(.93) scaleX(1.05); }
+  85%  { transform: translateY(-5px) scaleY(1); }
   100% { transform: translateY(0) scaleY(1); }
 }
 
@@ -132,9 +140,11 @@ button { font-family: var(--font); cursor: pointer; }
 .pet.is-me .name::after { content: " · 나"; color: var(--mint-deep); font-size: 9.5px; }
 
 /* ---------- 말풍선 ---------- */
+/* 7종 캐릭터 모두 캔버스 위 여백이 같으므로(pet 높이가 같음),
+   말풍선 하단은 어떤 캐릭터든 같은 높이에 뜬다. */
 .bubble {
   position: absolute;
-  bottom: calc(100% - 4px + var(--lift, 0px));
+  bottom: calc(100% + var(--bubble-gap, 46px));
   left: 50%;
   transform: translateX(calc(-50% + var(--shift, 0px))) translateY(6px) scale(.85);
   transform-origin: 50% 100%;
@@ -203,14 +213,22 @@ button { font-family: var(--font); cursor: pointer; }
 }
 
 .dock {
-  position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
+  position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%) translateY(12px) scale(.96);
   width: max-content; max-width: calc(100vw - 20px);
-  display: flex; align-items: center; gap: 8px;
-  padding: 6px 9px;
-  background: rgba(255,251,242,.97);
-  border: 3px solid var(--ink); border-radius: 9px;
+  display: flex; align-items: center; gap: 7px;
+  padding: 5px 8px;
+  background: rgba(255,251,242,.98);
+  border: 3px solid var(--ink); border-radius: 10px;
   box-shadow: 0 5px 0 var(--shadow), 0 12px 26px rgba(63,46,40,.18);
   z-index: 50;
+  /* 평소(기본)에는 완전히 숨김 — 캐릭터만 보이게. */
+  opacity: 0; pointer-events: none; visibility: hidden;
+  transition: opacity .14s ease, transform .2s cubic-bezier(.2,1.3,.4,1), visibility 0s linear .16s;
+}
+.dock.open {
+  opacity: 1; pointer-events: auto; visibility: visible;
+  transform: translateX(-50%) translateY(0) scale(1);
+  transition: opacity .14s ease, transform .2s cubic-bezier(.2,1.3,.4,1), visibility 0s;
 }
 .dock .chip { padding: 3px 8px; font-size: 11.5px; box-shadow: 1px 2px 0 var(--shadow); }
 .dock-actions {
@@ -245,13 +263,31 @@ button { font-family: var(--font); cursor: pointer; }
 .send-btn:hover { background: #8FD6B7; }
 .send-btn:active { transform: translateY(2px); box-shadow: none; }
 
+/* ---------- 캐릭터 우클릭 메뉴 ---------- */
+.ctx-menu {
+  position: fixed; z-index: 65; min-width: 128px;
+  display: none; flex-direction: column; gap: 2px;
+  padding: 4px;
+  background: var(--cream); border: 3px solid var(--ink); border-radius: 8px;
+  box-shadow: 0 5px 0 var(--shadow), 0 12px 24px rgba(63,46,40,.2);
+}
+.ctx-menu.open { display: flex; animation: ctx-in .12s ease-out; }
+@keyframes ctx-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.ctx-item {
+  text-align: left; background: transparent; border: 0; border-radius: 5px;
+  padding: 5px 8px; font-size: 12px; font-weight: 800; color: var(--ink);
+  white-space: nowrap;
+}
+.ctx-item:hover { background: var(--cream-2); }
+.ctx-item.danger { color: #B4544F; }
+
 /* ---------- 기록 패널 ---------- */
 .panel-clip {
   position: absolute; top: 0; right: 0; bottom: 0; width: 348px;
   overflow: hidden; pointer-events: none; z-index: 45;
 }
 .panel {
-  position: absolute; right: 10px; top: 12px; bottom: 80px; width: 318px;
+  position: absolute; right: 10px; top: 12px; bottom: 14px; width: 318px;
   background: var(--cream);
   border: 3px solid var(--ink); border-radius: 9px;
   box-shadow: 0 6px 0 var(--shadow), 0 16px 34px rgba(63,46,40,.2);
@@ -360,7 +396,7 @@ button { font-family: var(--font); cursor: pointer; }
   background: #fff; border: 2px solid var(--ink); border-radius: 20px;
   padding: 3px 10px 3px 4px; font-size: 11.5px; font-weight: 800;
 }
-.roster img, .roster canvas { width: 22px; height: 22px; image-rendering: pixelated; }
+.roster img, .roster canvas { width: 22px; height: auto; image-rendering: pixelated; }
 
 /* ---------- 캐릭터 고르기 ---------- */
 .pet-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
@@ -369,7 +405,7 @@ button { font-family: var(--font); cursor: pointer; }
   padding: 4px 3px 3px; display: flex; flex-direction: column; align-items: center; gap: 1px;
   font-size: 10.5px; font-weight: 800; color: var(--ink-soft);
 }
-.pet-option canvas { width: 56px; height: 56px; image-rendering: pixelated; }
+.pet-option canvas { width: 56px; height: auto; image-rendering: pixelated; }
 .pet-option:hover { border-color: var(--ink-soft); transform: translateY(-2px); }
 .pet-option.picked { border-color: var(--mint-deep); background: #EFFAF3; color: var(--ink); box-shadow: 0 3px 0 rgba(78,158,124,.35); }
 
@@ -387,7 +423,7 @@ button { font-family: var(--font); cursor: pointer; }
 }
 
 .toast {
-  position: fixed; left: 14px; bottom: 74px; transform: translateY(8px);
+  position: fixed; left: 14px; bottom: 16px; transform: translateY(8px);
   max-width: 380px;
   background: var(--ink); color: #FFF7E9; font-size: 12px; font-weight: 800;
   padding: 7px 14px; border-radius: 20px; opacity: 0; pointer-events: none;
@@ -411,7 +447,7 @@ button { font-family: var(--font); cursor: pointer; }
 
 @media (max-width: 780px) {
   .pet { min-width: 74px; }
-  .pet canvas { width: 72px; height: 72px; }
+  .pet canvas { width: 72px; height: auto; }
   .bubble { max-width: 220px; font-size: 13.8px; }
   .bubble.dense { font-size: 13.5px; }
   .input { width: 130px; }
@@ -431,9 +467,10 @@ button { font-family: var(--font); cursor: pointer; }
 @media (max-width: 480px) {
   .dock { gap: 5px; padding: 6px; bottom: 6px; }
   .composer .input { width: 88px; }
-  .stage { bottom: 62px; top: 30px; }
+  .stage { bottom: 6px; top: 26px; }
+  body.dock-open .stage { bottom: 62px; }
   .hint { display: none; }
-  .pet canvas { width: 64px; height: 64px; }
+  .pet canvas { width: 64px; height: auto; }
   .pet { min-width: 62px; }
   .dock .chip { display: none; }
   .name { font-size: 10px; padding: 0 5px; }

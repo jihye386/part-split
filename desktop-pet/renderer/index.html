@@ -10,11 +10,11 @@
   <div class="glow" id="glow" aria-hidden="true"></div>
   <div class="flash" id="flash" aria-hidden="true"></div>
 
-  <span class="hint" id="hint">Ctrl+Shift+Space 로 말 걸기</span>
+  <span class="hint" id="hint">캐릭터 클릭 또는 Ctrl+Shift+Space 로 말 걸기</span>
 
   <main class="stage" id="stage" aria-live="polite"></main>
 
-  <div class="dock" data-interactive id="dock">
+  <div class="dock" data-interactive id="dock" aria-hidden="true">
     <button class="chip" id="roomChip" type="button" title="방 정보 열기">
       <span class="dot" id="roomDot"></span>
       <span id="roomLabel">혼자 데모</span>
@@ -36,6 +36,13 @@
       <button class="mini-btn" id="btnHistory" type="button" title="대화 기록">💬 기록</button>
       <button class="mini-btn" id="btnRoom" type="button" title="방 만들기 · 입장">🚪 방</button>
     </div>
+  </div>
+
+  <div class="ctx-menu" data-interactive id="ctxMenu" aria-hidden="true" role="menu">
+    <button class="ctx-item" type="button" data-act="input">⌨️ 말 걸기</button>
+    <button class="ctx-item" type="button" data-act="pets">🐾 캐릭터 바꾸기</button>
+    <button class="ctx-item" type="button" data-act="history">💬 대화 기록</button>
+    <button class="ctx-item" type="button" data-act="room">🚪 방 정보</button>
   </div>
 
   <div class="panel-clip">

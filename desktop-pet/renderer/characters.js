@@ -11,7 +11,10 @@
   'use strict';
 
   var W = 32;
-  var H = 32;
+  // 위쪽에 6줄(도트) 여백을 둔다. 토끼·여우의 긴 귀와 병아리 털이
+  // 움찔(earTwitch)하거나 점프해도 캔버스 밖으로 잘리지 않도록.
+  var TOP = 6;
+  var H = 38;
 
   var SPECIES = {
     cat: {
@@ -57,6 +60,7 @@
     var occ = new Set();
     var col = new Array(W * H).fill(null);
     function put(x, y, c) {
+      y += TOP;
       if (x < 0 || y < 0 || x >= W || y >= H) return;
       var i = y * W + x;
       occ.add(i);

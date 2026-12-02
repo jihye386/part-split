@@ -6,7 +6,7 @@ const {
 const path = require('path');
 const fs = require('fs');
 
-const WIN_H = 330;
+const WIN_H = 420;
 
 let win = null;
 let tray = null;
@@ -47,11 +47,19 @@ function placeWindow() {
 
 function createWindow() {
   const wa = screen.getPrimaryDisplay().workArea;
+  // Windows 투명 오버레이: 사각 테두리·그림자·둥근 모서리가 잠깐이라도 그려지지 않도록
+  // 프레임/DWM 장식과 배경을 전부 끈 상태로 만든 뒤, 첫 페인트가 준비되면 보여 준다.
   win = new BrowserWindow({
     width: Math.round(wa.width),
     height: WIN_H,
+    x: Math.round(wa.x),
+    y: Math.round(wa.y + wa.height - WIN_H),
     frame: false,
     transparent: true,
+    hasShadow: false,
+    thickFrame: false,          // Windows: 두꺼운 프레임(테두리·그림자) 제거
+    roundedCorners: false,      // Windows 11: 둥근 모서리 클리핑 제거
+    backgroundColor: '#00000000',
     resizable: false,
     movable: false,
     minimizable: false,
@@ -59,18 +67,22 @@ function createWindow() {
     fullscreenable: false,
     skipTaskbar: true,
     alwaysOnTop: true,
-    hasShadow: false,
+    acceptFirstMouse: true,
     show: false,
     title: '픽셀펫챗',
-    backgroundColor: '#00000000',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
-      backgroundThrottling: false
+      backgroundThrottling: false,
+      // 첫 프레임이 준비되기 전에는 그리지 않아 흰/검 사각형이 번쩍이지 않게
+      paintWhenInitiallyHidden: true
     }
   });
+  win.setBackgroundColor('#00000000');
+  if (typeof win.setMenuBarVisibility === 'function') win.setMenuBarVisibility(false);
+  if (typeof win.setMenu === 'function') win.setMenu(null);
 
   placeWindow();
   win.setAlwaysOnTop(true, 'screen-saver');
@@ -98,6 +110,8 @@ function createWindow() {
 
   win.on('show', updateTrayMenu);
   win.on('hide', updateTrayMenu);
+  // 다른 앱을 건드리면 입력 팝오버를 스스로 닫게 알린다.
+  win.on('blur', () => sendToRenderer('pet:window-blur'));
 }
 
 function sendToRenderer(channel, payload) {
@@ -197,6 +211,16 @@ ipcMain.on('pet:focus-done', () => {
 });
 ipcMain.on('pet:hide', () => { if (win) win.hide(); });
 ipcMain.on('pet:quit', () => { quitting = true; app.quit(); });
+// 입력 팝오버를 열 때는 키보드 입력을 받을 수 있도록 창을 앞으로 가져온다.
+ipcMain.on('pet:focus-window', () => {
+  if (!win || win.isDestroyed()) return;
+  if (!win.isVisible()) win.showInactive();
+  win.focus();
+});
+// 팝오버를 닫으면 포커스를 놓아 업무 창으로 돌려준다.
+ipcMain.on('pet:blur-window', () => {
+  if (win && !win.isDestroyed() && win.isFocused()) win.blur();
+});
 ipcMain.on('pet:open-external', (_e, url) => {
   if (typeof url === 'string' && /^https?:\/\//.test(url)) shell.openExternal(url);
 });

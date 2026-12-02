@@ -14,6 +14,8 @@
   var stage = $('#stage');
   var input = $('#input');
   var composer = $('#composer');
+  var dock = $('#dock');
+  var ctxMenu = $('#ctxMenu');
   var historyPanel = $('#historyPanel');
   var historyList = $('#historyList');
   var historyEmpty = $('#historyEmpty');
@@ -37,6 +39,8 @@
   var net = null;
   var bot = null;
   var interactive = false;
+  // 도크(입력창)는 평소에 숨겨 두고, 캐릭터 클릭·단축키로만 잠깐 연다.
+  var dockPinned = false;
 
   /* ---------------- 작은 도구들 ---------------- */
 
@@ -142,7 +146,13 @@
 
     el.addEventListener('click', function () {
       selectPet(profile.id);
-      focusInput();
+      openDock(true);
+    });
+    // 우클릭으로 메뉴(말 걸기·캐릭터·기록·방)를 연다.
+    el.addEventListener('contextmenu', function (e) {
+      e.preventDefault();
+      selectPet(profile.id);
+      openCtxMenu(e.clientX, e.clientY);
     });
 
     stage.appendChild(el);
@@ -202,7 +212,6 @@
         clampBubble(v);
       }
       el.style.setProperty('--x', home + 'px');
-      el.style.setProperty('--lift', (i % 2 === 1 ? 22 : 0) + 'px');
     });
   }
 
@@ -458,7 +467,8 @@
     if (state.mode === 'demo' && bot) bot.reply(text);
 
     input.value = '';
-    input.focus();
+    // 전송하면 입력 도크를 다시 숨겨 캐릭터만 남긴다.
+    closeDock();
   }
 
   function reactWith(emoji) {
@@ -637,6 +647,7 @@
     historyPanel.classList.toggle('open', open);
     historyPanel.setAttribute('aria-hidden', open ? 'false' : 'true');
     $('#btnHistory').dataset.on = open ? '1' : '';
+    syncDock();
   }
 
   function openModal(el, open) {
@@ -645,6 +656,68 @@
     if (!open) {
       el.querySelectorAll('input').forEach(function (i) { i.blur(); });
     }
+    syncDock();
+  }
+
+  /* ---------------- 입력 도크 열기/숨기기 ----------------
+     기본은 숨김(캐릭터만 보임). 캐릭터 클릭·단축키·트레이 메뉴로만 열리고,
+     전송·Esc·바깥 클릭·창 포커스 상실 때 다시 숨긴다.
+     단, 캐릭터/기록/방 패널을 열어 둔 동안에는 계속 떠 있다. */
+
+  function anyPanelOpen() {
+    return historyPanel.classList.contains('open')
+      || roomModal.classList.contains('open')
+      || petModal.classList.contains('open');
+  }
+
+  function syncDock() {
+    var open = dockPinned || anyPanelOpen();
+    dock.classList.toggle('open', open);
+    document.body.classList.toggle('dock-open', open);
+    dock.setAttribute('aria-hidden', open ? 'false' : 'true');
+    if (!open && document.activeElement === input) input.blur();
+  }
+
+  function openDock(focus) {
+    dockPinned = true;
+    syncDock();
+    if (focus !== false) {
+      if (api && api.focusWindow) api.focusWindow();
+      focusInput();
+    }
+  }
+
+  function closeDock(opts) {
+    opts = opts || {};
+    dockPinned = false;
+    syncDock();
+    if (!opts.silent && api && api.blurWindow) api.blurWindow();
+  }
+
+  // 패널을 열 때는 도크를 "고정"하지 않는다 → 패널을 닫으면 같이 숨는다.
+  function openPanel(kind) {
+    closeCtxMenu();
+    dockPinned = false;
+    if (kind === 'pets') { openModal(petModal, true); buildPetGrid(); }
+    else if (kind === 'room') { openModal(roomModal, true); renderRoomUI(); }
+    else if (kind === 'history') { openHistory(true); }
+    syncDock();
+  }
+
+  function openCtxMenu(x, y) {
+    ctxMenu.classList.add('open');
+    ctxMenu.setAttribute('aria-hidden', 'false');
+    var w = ctxMenu.offsetWidth || 140;
+    var h = ctxMenu.offsetHeight || 130;
+    var left = Math.max(6, Math.min(x, window.innerWidth - w - 6));
+    var top = Math.max(6, Math.min(y, window.innerHeight - h - 6));
+    ctxMenu.style.left = Math.round(left) + 'px';
+    ctxMenu.style.top = Math.round(top) + 'px';
+  }
+
+  function closeCtxMenu() {
+    ctxMenu.classList.remove('open');
+    ctxMenu.setAttribute('aria-hidden', 'true');
   }
 
   function focusInput() {
@@ -693,8 +766,7 @@
       var c = document.createElement('canvas');
       c.width = PP.W * 2;
       c.height = PP.H * 2;
-      PP.paint(c.getContext('2d'), pet.key, { scale: 2 });
-      btn.appendChild(c);
+      PP.paint(c.getContext('2d'), pet.key, { scale: 2 });      btn.appendChild(c);
       btn.appendChild(document.createTextNode(pet.emoji + ' ' + pet.name));
       btn.addEventListener('click', function () { changeSpecies(pet.key); });
       grid.appendChild(btn);
@@ -715,24 +787,33 @@
   });
 
   $('#btnHistory').addEventListener('click', function () {
-    openHistory(!historyPanel.classList.contains('open'));
+    if (historyPanel.classList.contains('open')) openHistory(false);
+    else openPanel('history');
   });
   $('#historyClose').addEventListener('click', function () { openHistory(false); });
 
-  $('#btnRoom').addEventListener('click', function () { openModal(roomModal, true); renderRoomUI(); });
+  $('#btnRoom').addEventListener('click', function () { openPanel('room'); });
   $('#roomClose').addEventListener('click', function () { openModal(roomModal, false); });
   $('#roomModal').addEventListener('click', function (e) {
     if (e.target === roomModal) openModal(roomModal, false);
   });
-  $('#roomChip').addEventListener('click', function () {
-    openModal(roomModal, true);
-    renderRoomUI();
-  });
+  $('#roomChip').addEventListener('click', function () { openPanel('room'); });
 
-  $('#btnPets').addEventListener('click', function () { openModal(petModal, true); buildPetGrid(); });
+  $('#btnPets').addEventListener('click', function () { openPanel('pets'); });
   $('#petClose').addEventListener('click', function () { openModal(petModal, false); });
   $('#petModal').addEventListener('click', function (e) {
     if (e.target === petModal) openModal(petModal, false);
+  });
+
+  ctxMenu.addEventListener('click', function (e) {
+    var btn = e.target.closest('.ctx-item');
+    if (!btn) return;
+    var act = btn.dataset.act;
+    closeCtxMenu();
+    if (act === 'input') openDock(true);
+    else if (act === 'pets') openPanel('pets');
+    else if (act === 'room') openPanel('room');
+    else if (act === 'history') openPanel('history');
   });
 
   $('#createRoom').addEventListener('click', function () {
@@ -777,19 +858,30 @@
 
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
+      if (ctxMenu.classList.contains('open')) return closeCtxMenu();
       if (roomModal.classList.contains('open')) return openModal(roomModal, false);
       if (petModal.classList.contains('open')) return openModal(petModal, false);
       if (historyPanel.classList.contains('open')) return openHistory(false);
+      if (dock.classList.contains('open')) return closeDock();
       input.blur();
       if (api && api.hide) api.hide();
     }
     if (e.key === ' ' && e.ctrlKey && e.shiftKey) {
       e.preventDefault();
-      focusInput();
+      openDock(true);
     }
-    if (e.key === '/' && document.activeElement !== input) {
+    if (e.key === '/' && document.activeElement !== input && !document.querySelector('.modal.open')) {
       e.preventDefault();
-      focusInput();
+      openDock(true);
+    }
+  });
+
+  // 바깥을 누르면 열려 있던 입력 도크·메뉴를 닫는다 (패널은 각자의 닫기 버튼/Esc).
+  document.addEventListener('mousedown', function (e) {
+    var t = e.target;
+    if (ctxMenu.classList.contains('open') && !t.closest('#ctxMenu')) closeCtxMenu();
+    if (!t.closest('#dock') && !t.closest('.pet') && !t.closest('.panel') && !t.closest('.modal')) {
+      if (dockPinned && !anyPanelOpen()) closeDock();
     }
   });
 
@@ -837,6 +929,7 @@
       renderHistory();
       startDemo();
       setRoomChip();
+      syncDock();
       requestAnimationFrame(loop);
 
       setTimeout(function () {
@@ -845,9 +938,15 @@
     });
 
     if (api) {
-      api.onFocusInput(function () { focusInput(); });
-      api.onShowRoom(function () { openModal(roomModal, true); renderRoomUI(); });
-      api.onShowPets(function () { openModal(petModal, true); buildPetGrid(); });
+      api.onFocusInput(function () { openDock(true); });
+      api.onShowRoom(function () { openPanel('room'); });
+      api.onShowPets(function () { openPanel('pets'); });
+      if (api.onWindowBlur) {
+        api.onWindowBlur(function () {
+          closeCtxMenu();
+          closeDock({ silent: true });
+        });
+      }
       api.setInteractive(false);
     }
   }
