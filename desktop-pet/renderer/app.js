@@ -153,7 +153,13 @@
       el: el, canvas: canvas, ctx: canvas.getContext('2d'),
       bubble: bubble, bubbleText: btext, nameEl: nameEl,
       bubbleTimer: null,
-      anim: { phase: Math.random() * 40, nextBlink: performance.now() + 1200 + Math.random() * 3000, blinkUntil: 0, happyUntil: 0, waveUntil: 0 }
+      anim: {
+        phase: Math.random() * 40,
+        nextBlink: performance.now() + 1200 + Math.random() * 3000,
+        blinkUntil: 0, happyUntil: 0, waveUntil: 0,
+        nextWalk: performance.now() + 9000 + Math.random() * 14000,
+        walkUntil: 0
+      }
     };
     views.set(profile.id, view);
     layoutPets();
@@ -197,11 +203,26 @@
     var earTwitch = Math.floor(now / 2100 + a.phase) % 9 === 0;
     var bob = Math.floor(now / 640 + a.phase) % 2 === 0 ? 0 : 1;
 
+    // 가끔 작업표시줄 위를 조금 걷는다.
+    if (now > a.nextWalk && !talking) {
+      a.walkUntil = now + 2200;
+      a.nextWalk = now + 16000 + Math.random() * 18000;
+    }
+    var walking = now < a.walkUntil;
+    var step = 0;
+    if (walking) {
+      var phase = Math.floor(now / 220) % 4;
+      step = phase === 0 ? 1 : phase === 2 ? 2 : 0;
+      v.el.style.setProperty('--walk', (Math.floor(now / 700) % 2 ? 9 : 0) + 'px');
+    } else if (v.el.style.getPropertyValue('--walk')) {
+      v.el.style.setProperty('--walk', '0px');
+    }
+
     var ctx = v.ctx;
     ctx.clearRect(0, 0, PP.W * SCALE, PP.H * SCALE);
     ctx.save();
     ctx.translate(0, -bob * SCALE * 0.6);
-    PP.paint(ctx, v.profile.species, { scale: SCALE, blink: blink, talk: talk, happy: happy, wave: wave, earTwitch: earTwitch });
+    PP.paint(ctx, v.profile.species, { scale: SCALE, blink: blink, talk: talk, happy: happy, wave: wave, earTwitch: earTwitch, step: step });
     ctx.restore();
   }
 
@@ -727,7 +748,10 @@
     setInteractive(on);
   });
 
-  document.addEventListener('mouseleave', function () { setInteractive(false); });
+  document.addEventListener('mouseout', function (e) {
+    if (!e.relatedTarget && !e.toElement) setInteractive(false);
+  });
+  window.addEventListener('blur', function () { setInteractive(false); });
 
   /* ---------------- 시작 ---------------- */
 

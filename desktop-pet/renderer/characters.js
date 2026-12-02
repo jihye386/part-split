@@ -244,8 +244,10 @@
     drawTail(g, sp.tail, p);
     g.ellipse(15.5, 23, 6.6, 5.6, p.main);
     if (sp.belly) g.ellipse(15.5, 25, 4.2, 3.6, p.belly);
-    g.ellipse(11.5, 28.6, 2.3, 1.5, p.shade);
-    g.ellipse(19.5, 28.6, 2.3, 1.5, p.shade);
+    var stepLeft = opts.step === 1 ? 1 : 0;
+    var stepRight = opts.step === 2 ? 1 : 0;
+    g.ellipse(11.5, 28.6 - stepLeft, 2.3, 1.5, p.shade);
+    g.ellipse(19.5, 28.6 - stepRight, 2.3, 1.5, p.shade);
     if (sp.wings) {
       g.ellipse(8.5, 22.5, 2.4, 2.0, p.shade);
       g.ellipse(22.5, 22.5, 2.4, 2.0, p.shade);

@@ -94,7 +94,8 @@ button { font-family: var(--font); cursor: pointer; }
   min-width: 96px;
   cursor: pointer;
   pointer-events: auto;
-  transition: transform .18s cubic-bezier(.2,.9,.3,1.4);
+  translate: var(--walk, 0px) 0;
+  transition: transform .18s cubic-bezier(.2,.9,.3,1.4), translate .28s steps(2);
 }
 .pet:hover { transform: translateY(-3px); }
 .pet.selected .name { background: var(--mint); }
