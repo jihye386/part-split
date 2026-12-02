@@ -268,7 +268,7 @@
   .actor.talking{z-index:9}
   .actor.me-label .nametag::after{content:" · 나";color:var(--pink);font-weight:900}
   .actor .sb{
-    position:absolute; left:50%; bottom:calc(100% + 6px + var(--lift,0px)); transform:translate(calc(-50% + var(--shift,0px)), 6px) scale(.92);
+    position:absolute; left:50%; bottom:calc(100% - 8px + var(--lift,0px)); transform:translate(calc(-50% + var(--shift,0px)), 6px) scale(.92);
     width:max-content; max-width:min(230px, 34vw); background:#fff; color:var(--ink);
     border:2px solid #f2cdd9; border-radius:16px; padding:9px 13px; font-size:var(--bubble); line-height:1.45; font-weight:700;
     box-shadow:0 12px 24px rgba(150,90,115,.18); opacity:0; pointer-events:none; transition:opacity .22s, transform .28s cubic-bezier(.2,1.4,.5,1);
@@ -980,6 +980,19 @@
     a.bubble.classList.toggle('sys', !!o.sys);
     a.bubble.style.setProperty('--shift', '0px');
     a.bubble.style.setProperty('--lift', '0px');
+    // 좁은 화면에서는 동시에 보이는 말풍선 수를 줄여 겹침을 막는다
+    const maxBubbles = stageEl.clientWidth < 620 ? 2 : 4;
+    const vis = Array.from(document.querySelectorAll('.actor .sb.show')).filter((x) => x !== a.bubble);
+    if (vis.length >= maxBubbles) {
+      vis.sort((x, y) => (+x.dataset.ts || 0) - (+y.dataset.ts || 0));
+      while (vis.length >= maxBubbles) {
+        const oldest = vis.shift();
+        oldest.classList.remove('show');
+        const host = oldest.closest('.actor');
+        if (host) host.classList.remove('talking');
+      }
+    }
+    a.bubble.dataset.ts = String(Date.now());
     a.bubble.classList.add('show');
     if (!o.sys) {
       a.el.classList.add('talking');
