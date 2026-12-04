@@ -27,7 +27,7 @@
   html,body{height:100%}
   body{
     margin:0; background:var(--bg); color:var(--text);
-    font-family:-apple-system,BlinkMacSystemFont,"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+    font-family:-apple-system,BlinkMacSystemFont,"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif;
     display:flex; flex-direction:column; height:100dvh; overflow:hidden;
     -webkit-font-smoothing:antialiased;
   }
@@ -58,6 +58,16 @@
     color:var(--text);border-radius:10px;padding:8px 11px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;
   }
   .icon-btn[aria-pressed="false"]{color:var(--muted)}
+  .float-btn{
+    background:var(--panel-2);
+    background:color-mix(in srgb, var(--accent) 16%, var(--panel-2));
+    border-color:var(--border);
+    border-color:color-mix(in srgb, var(--accent) 55%, var(--border));
+    color:var(--text);
+  }
+  .float-btn:hover{background:color-mix(in srgb, var(--accent) 26%, var(--panel-2))}
+  .float-btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .float-btn[aria-pressed="true"] .icon-label::after{content:" ✓"}
 
   /* ── 알림 배너 ── */
   .notice{
@@ -338,6 +348,9 @@
     <input id="meetingTitle" type="text" placeholder="회의 제목을 입력하세요" maxlength="80" autocomplete="off">
   </label>
   <div class="toolbar">
+    <button type="button" id="floatBtn" class="icon-btn float-btn" aria-pressed="false" title="PPT 화면 위에 항상 보이는 자막 창을 엽니다">
+      <span aria-hidden="true">📺</span><span class="icon-label">PPT 위 자막 창</span>
+    </button>
     <div class="seg" role="group" aria-label="자막 글자 크기">
       <button type="button" class="seg-btn" data-size="normal" aria-pressed="true">보통</button>
       <button type="button" class="seg-btn" data-size="large" aria-pressed="false">크게</button>
@@ -491,6 +504,7 @@
   var el = {
     root: document.documentElement,
     title: document.getElementById('meetingTitle'),
+    floatBtn: document.getElementById('floatBtn'),
     soundToggle: document.getElementById('soundToggle'),
     soundIcon: document.getElementById('soundIcon'),
     themeToggle: document.getElementById('themeToggle'),
@@ -536,6 +550,7 @@
       theme: 'dark',
       size: 'normal',
       sound: true,
+      miniSize: 1,
       startedAt: Date.now()
     };
     var saved = null;
@@ -582,6 +597,7 @@
     base.theme = saved.theme === 'light' ? 'light' : 'dark';
     base.size = (saved.size === 'large' || saved.size === 'xlarge') ? saved.size : 'normal';
     base.sound = saved.sound !== false;
+    base.miniSize = (typeof saved.miniSize === 'number' && saved.miniSize >= 0 && saved.miniSize < 4) ? Math.round(saved.miniSize) : 1;
     base.startedAt = typeof saved.startedAt === 'number' ? saved.startedAt : Date.now();
     return base;
   }
@@ -597,6 +613,7 @@
         theme: state.theme,
         size: state.size,
         sound: state.sound,
+        miniSize: state.miniSize,
         startedAt: state.startedAt
       }));
     } catch (e) { /* 저장 공간이 없어도 화면 동작은 계속 */ }
@@ -630,13 +647,13 @@
     }
     return null;
   }
-  function colorFor(id) {
+  function colorFor(id, forceDark) {
     var idx = -1;
     for (var i = 0; i < state.speakers.length; i++) {
       if (state.speakers[i].id === id) { idx = i; break; }
     }
     if (idx < 0) idx = 0;
-    var palette = state.theme === 'light' ? SPK_COLORS_LIGHT : SPK_COLORS_DARK;
+    var palette = (!forceDark && state.theme === 'light') ? SPK_COLORS_LIGHT : SPK_COLORS_DARK;
     return palette[idx % palette.length];
   }
   function hexToRgba(hex, alpha) {
@@ -646,11 +663,11 @@
     var r = (num >> 16) & 255, g = (num >> 8) & 255, b = num & 255;
     return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
   }
-  function toast(msg) {
+  function toast(msg, ms) {
     el.toast.textContent = msg;
     el.toast.classList.remove('hidden');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.toast.classList.add('hidden'); }, 2800);
+    toastTimer = setTimeout(function () { el.toast.classList.add('hidden'); }, typeof ms === 'number' ? ms : 2800);
   }
   function showNotice(text) {
     el.envBannerText.textContent = text;
@@ -1007,6 +1024,7 @@
       el.jumpBtn.classList.remove('hidden');
     }
     updateHint();
+    syncFloating();
   }
 
   function updateHint() {
@@ -1053,10 +1071,15 @@
 
   /* ────────── 빠른 신호 ────────── */
   function fireSignal(btn) {
-    var kind = btn.getAttribute('data-signal') || 'question';
-    var icon = btn.getAttribute('data-icon') || '✋';
-    var label = btn.getAttribute('data-label') || '신호';
+    fireSignalData(
+      btn.getAttribute('data-signal') || 'question',
+      btn.getAttribute('data-icon') || '✋',
+      btn.getAttribute('data-label') || '신호'
+    );
+  }
+  function fireSignalData(kind, icon, label) {
     showSignalBanner(kind, icon, label);
+    showFloatingBanner(kind, icon, label);
     addRecord('signal', label, { icon: icon, signal: kind });
     chime(kind);
   }
@@ -1092,6 +1115,482 @@
   el.signalBanner.addEventListener('click', function (e) {
     if (e.target === el.signalBanner) hideSignalBanner();
   });
+
+  /* ────────── 📺 PPT 위 플로팅 자막 창 ────────── */
+  var FLOAT_W = 920;
+  var FLOAT_H = 210;
+  var FM_SIZES = [22, 27, 33, 41];
+  var FM_BANNER_MS = 6000;
+  var float = { win: null, doc: null, mode: '', els: null, bannerTimer: null, onClose: null, checkWin: null, rebindTimer: null, toasted: false };
+  var floatMic = { on: false, mode: 'off', text: '마이크 꺼짐' };
+
+  var FLOATING_CSS = [
+    '#fmRoot{position:fixed;inset:0;display:flex;flex-direction:column;background:#111827;color:#f8fafc;',
+    'font-family:-apple-system,BlinkMacSystemFont,"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif;',
+    '--fm-cap:27px;-webkit-font-smoothing:antialiased;overflow:hidden}',
+    '#fmRoot *{box-sizing:border-box;margin:0}',
+    '#fmRoot .hidden{display:none !important}',
+    '#fmRoot .fm-warn{flex:0 0 auto;background:#78350f;color:#fde68a;font-size:11px;font-weight:800;padding:3px 10px;text-align:center;letter-spacing:-.01em}',
+    '#fmRoot .fm-bar{display:flex;align-items:center;gap:6px;flex:0 0 auto;padding:6px 8px;background:#0b1220;border-bottom:1px solid #1f2937}',
+    '#fmRoot .fm-btn{display:inline-flex;align-items:center;gap:4px;background:#1f2937;border:1px solid #374151;color:#e5e7eb;',
+    'border-radius:8px;padding:5px 9px;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;line-height:1.2}',
+    '#fmRoot .fm-btn:hover{background:#273244}',
+    '#fmRoot .fm-btn:active{transform:scale(.97)}',
+    '#fmRoot .fm-btn:disabled{opacity:.4;cursor:default}',
+    '#fmRoot .fm-btn:focus-visible{outline:2px solid #60a5fa;outline-offset:1px}',
+    '#fmRoot .fm-mic{background:#2563eb;border-color:#2563eb;color:#fff;font-size:13px;padding:6px 11px}',
+    '#fmRoot .fm-mic.is-on{background:#dc2626;border-color:#dc2626}',
+    '#fmRoot .fm-state{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:#94a3b8;min-width:0;overflow:hidden}',
+    '#fmRoot .fm-state-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:130px}',
+    '#fmRoot .fm-dot{width:7px;height:7px;border-radius:50%;background:#64748b;flex:0 0 auto}',
+    '#fmRoot .fm-dot.on{background:#f87171;animation:fmPulse 1.4s infinite}',
+    '@keyframes fmPulse{0%{box-shadow:0 0 0 0 rgba(248,113,113,.7)}70%{box-shadow:0 0 0 6px rgba(248,113,113,0)}100%{box-shadow:0 0 0 0 rgba(248,113,113,0)}}',
+    '#fmRoot .fm-gap{flex:1 1 auto;min-width:0;max-width:20px}',
+    '#fmRoot .fm-size{font-size:14px;font-weight:900;padding:4px 10px}',
+    '#fmRoot .fm-sig{font-size:12px;font-weight:800}',
+    '#fmRoot .fm-sig[data-signal="question"]{border-color:#a16207;color:#fde68a}',
+    '#fmRoot .fm-sig[data-signal="repeat"]{border-color:#0369a1;color:#bae6fd}',
+    '#fmRoot .fm-close{margin-left:2px}',
+    '#fmRoot .fm-caps{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;padding:6px 14px 0;overflow:hidden}',
+    '#fmRoot .fm-line{display:flex;align-items:baseline;gap:8px;flex:0 0 auto;font-size:var(--fm-cap);font-weight:800;line-height:1.24;letter-spacing:-.01em;min-width:0}',
+    '#fmRoot .fm-line.old{opacity:.62}',
+    '#fmRoot .fm-tag{flex:0 0 auto;font-size:.5em;font-weight:900;padding:.18em .45em;border-radius:.35em;background:rgba(255,255,255,.12);color:#fff;line-height:1.3}',
+    '#fmRoot .fm-txt{min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word;color:#fff}',
+    '#fmRoot .fm-line.old .fm-txt{-webkit-line-clamp:1}',
+    '#fmRoot .fm-line.is-signal .fm-txt{color:#fde68a}',
+    '#fmRoot .fm-empty{font-size:15px;font-weight:700;color:#94a3b8;padding:6px 0;line-height:1.5}',
+    '#fmRoot .fm-interim{flex:0 0 auto;display:flex;align-items:baseline;gap:8px;padding:3px 14px 9px;font-size:calc(var(--fm-cap) * 1.04);font-weight:900;line-height:1.26;color:#facc15;min-height:1.4em}',
+    '#fmRoot .fm-it{min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}',
+    '#fmRoot .fm-caret{display:inline-block;width:.1em;min-width:3px;height:1.05em;background:#facc15;animation:fmBlink 1s steps(1) infinite;transform:translateY(.14em);flex:0 0 auto}',
+    '@keyframes fmBlink{50%{opacity:0}}',
+    '#fmRoot .fm-banner{position:absolute;left:0;right:0;top:0;z-index:9;display:flex;align-items:center;justify-content:center;gap:12px;',
+    'padding:11px 18px;background:#ffd166;color:#231a00;font-size:clamp(17px,2.2vw,26px);font-weight:900;',
+    'box-shadow:0 10px 28px rgba(0,0,0,.5);cursor:pointer;animation:fmBannerIn .16s ease-out;line-height:1.25}',
+    '#fmRoot .fm-banner[data-kind="repeat"]{background:#8ecbff;color:#001a2e}',
+    '#fmRoot .fm-banner[data-kind="ok"]{background:#7ef0bf;color:#00281b}',
+    '#fmRoot .fm-banner[data-kind="write"]{background:#d7c4ff;color:#1c0a3a}',
+    '@keyframes fmBannerIn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:translateY(0)}}',
+    '@media (prefers-reduced-motion:reduce){#fmRoot *{animation:none !important;transition:none !important}}'
+  ].join('\n');
+
+  function fmNode(doc, tag, cls, text) {
+    var n = doc.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined && text !== null) n.textContent = text;
+    return n;
+  }
+
+  function isFloatingOpen() {
+    if (!float.win) return false;
+    var closed = false;
+    try { closed = !!float.win.closed; } catch (e) { closed = false; }
+    if (closed) { detachFloating(); return false; }
+    return true;
+  }
+
+  function toggleFloating() {
+    if (isFloatingOpen()) closeFloating();
+    else openFloating();
+  }
+
+  function openFloating() {
+    if (isFloatingOpen()) {
+      try { float.win.focus(); } catch (e) {}
+      return;
+    }
+    var dpip = window.documentPictureInPicture;
+    if (dpip && typeof dpip.requestWindow === 'function') {
+      var req = null;
+      try {
+        req = dpip.requestWindow({ width: FLOAT_W, height: FLOAT_H });
+      } catch (e) {
+        req = null;
+      }
+      if (req && typeof req.then === 'function') {
+        req.then(function (win) {
+          attachFloating(win, 'pip');
+        }, function () {
+          openFloatingPopup('pip-blocked');
+        });
+        return;
+      }
+      openFloatingPopup('pip-error');
+      return;
+    }
+    openFloatingPopup('unsupported');
+  }
+
+  function openFloatingPopup(reason) {
+    var left = 0;
+    var top = 0;
+    try {
+      var scr = window.screen || {};
+      if (typeof scr.availWidth === 'number') left = Math.max(0, Math.round((scr.availWidth - FLOAT_W) / 2));
+      if (typeof scr.availHeight === 'number') top = Math.max(0, scr.availHeight - FLOAT_H - 90);
+    } catch (e) { /* 화면 정보가 없어도 창은 연다 */ }
+    var feats = 'popup=yes,width=' + FLOAT_W + ',height=' + FLOAT_H + ',left=' + left + ',top=' + top +
+      ',menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=no';
+    var win = null;
+    try { win = window.open('about:blank', 'meetingFloatingCaption', feats); } catch (e) { win = null; }
+    if (!win) {
+      showNotice('자막 창을 열지 못했어요. 주소창 오른쪽의 팝업 차단 아이콘에서 이 사이트의 팝업을 허용한 뒤 다시 눌러 주세요. 타자 입력과 신호 버튼은 그대로 쓸 수 있어요.');
+      toast('팝업이 차단됐어요');
+      return;
+    }
+    try {
+      var d = win.document;
+      d.open();
+      d.write('<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8">' +
+        '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+        '<title>자막 미니 창 — 회의 자막 보드</title></head><body></body></html>');
+      d.close();
+    } catch (e) { /* about:blank 접근이 막혔어도 이어서 시도 */ }
+    attachFloating(win, 'popup');
+    if (reason === 'unsupported') {
+      showNotice('이 브라우저는 항상 위 자막 창(Document Picture-in-Picture)을 지원하지 않아 일반 팝업으로 열었어요. 크롬·엣지 최신 버전에서 열면 PPT 화면 위에 늘 떠 있는 자막 창을 쓸 수 있어요.');
+    } else {
+      showNotice('항상 위 자막 창을 열지 못해 일반 팝업으로 열었어요. 브라우저 전체화면(F11)을 쓰고 있다면 먼저 해제한 뒤 다시 눌러 주세요. 크롬·엣지에서 PPT 화면 위에 늘 떠 있는 창을 쓸 수 있어요.');
+    }
+  }
+
+  function attachFloating(win, mode) {
+    if (!win || !win.document) {
+      showNotice('자막 창을 준비하지 못했어요. 잠시 후 다시 눌러 주세요.');
+      return;
+    }
+    if (float.win && float.win !== win) {
+      try { if (!float.win.closed) float.win.close(); } catch (e) {}
+      detachFloating();
+    }
+    if (float.onClose && float.win && typeof float.win.removeEventListener === 'function') {
+      try { float.win.removeEventListener('pagehide', float.onClose); } catch (e) {}
+  }
+    float.win = win;
+    float.doc = win.document;
+    float.mode = mode;
+
+    var doc = float.doc;
+    try {
+      doc.documentElement.lang = 'ko';
+      if (doc.head) {
+        var title = doc.querySelector('title');
+        if (!title) { title = doc.createElement('title'); doc.head.appendChild(title); }
+        title.textContent = '자막 미니 창 — 회의 자막 보드';
+      }
+    } catch (e) { /* 문서 정보는 없어도 화면은 그린다 */ }
+    ensureFloatStyle(doc);
+
+    try {
+      var body = doc.body;
+      body.innerHTML = '';
+      body.style.margin = '0';
+      body.style.background = '#111827';
+      body.style.overflow = 'hidden';
+      float.els = buildFloatingUI(doc);
+      body.appendChild(float.els.root);
+    } catch (e) {
+      showNotice('자막 창 화면을 그리지 못했어요. 잠시 후 다시 눌러 주세요.');
+      detachFloating();
+      return;
+    }
+
+    if (float.els.warn) {
+      if (mode === 'pip') {
+        float.els.warn.classList.add('hidden');
+      } else {
+        float.els.warn.textContent = '일반 팝업 창 — PPT 화면 위에 고정되지 않아요. 크롬·엣지에서 📺 PPT 위 자막 창을 열면 늘 떠 있어요.';
+        float.els.warn.classList.remove('hidden');
+      }
+    }
+
+    float.onClose = function () { detachFloating(); };
+    try {
+      if (typeof win.addEventListener === 'function') win.addEventListener('pagehide', float.onClose);
+    } catch (e) { /* 닫힘 감지는 없어도 된다 */ }
+
+    applyFloatSize();
+    syncFloating();
+    setFloatBtnState(true);
+    guardFloatingDocument(win, mode);
+    if (mode === 'pip' && !float.toasted) {
+      float.toasted = true;
+      toast('📺 PPT 위에 항상 보이는 자막 창을 열었어요', 4200);
+    }
+  }
+
+  /* 팝업의 about:blank 문서가 늦게 교체되면 미니 화면이 사라질 수 있어
+     잠시 동안 다시 그려 넣는다. (사용자 눈에는 그대로 보인다) */
+  function guardFloatingDocument(win, mode) {
+    if (float.checkWin === win) return;
+    float.checkWin = win;
+    var counts = 0;
+    function tick() {
+      counts += 1;
+      if (counts > 14 || !float.win || float.win !== win) return;
+      var closed = false;
+      try { closed = !!win.closed; } catch (e) { closed = true; }
+      if (closed) return;
+      var root = null;
+      try { root = win.document ? win.document.getElementById('fmRoot') : null; } catch (e) { root = null; }
+      if (!root) attachFloating(win, mode);
+      float.rebindTimer = setTimeout(tick, 300);
+    }
+    tick();
+  }
+
+  function ensureFloatStyle(doc) {
+    try {
+      var prev = doc.getElementById('floatStyles');
+      if (prev && prev.parentNode) prev.parentNode.removeChild(prev);
+      var st = doc.createElement('style');
+      st.id = 'floatStyles';
+      st.textContent = FLOATING_CSS;
+      var head = doc.head || doc.documentElement;
+      if (head) head.appendChild(st);
+    } catch (e) { /* 스타일을 못 넣어도 글자는 보인다 */ }
+  }
+
+  function detachFloating() {
+    if (float.win && float.onClose) {
+      try { if (typeof float.win.removeEventListener === 'function') float.win.removeEventListener('pagehide', float.onClose); } catch (e) {}
+    }
+    clearTimeout(float.bannerTimer);
+    clearTimeout(float.rebindTimer);
+    float.bannerTimer = null;
+    float.rebindTimer = null;
+    float.checkWin = null;
+    float.toasted = false;
+    float.win = null;
+    float.doc = null;
+    float.els = null;
+    float.mode = '';
+    float.onClose = null;
+    setFloatBtnState(false);
+  }
+
+  function closeFloating() {
+    var win = float.win;
+    if (win) {
+      try { if (!win.closed) win.close(); } catch (e) {}
+    }
+    detachFloating();
+  }
+
+  function setFloatBtnState(open) {
+    if (el.floatBtn) {
+      el.floatBtn.setAttribute('aria-pressed', open ? 'true' : 'false');
+      el.floatBtn.title = open
+        ? 'PPT 위 자막 창 닫기 (자막·기록은 메인 창에 그대로 남아요)'
+        : 'PPT 화면 위에 항상 보이는 자막 창을 엽니다';
+      var label = el.floatBtn.querySelector('.icon-label');
+      if (label) label.textContent = open ? '자막 창 닫기' : 'PPT 위 자막 창';
+    }
+  }
+
+  function buildFloatingUI(doc) {
+    var els = {};
+    var root = fmNode(doc, 'div', '');
+    root.id = 'fmRoot';
+    root.setAttribute('role', 'region');
+    root.setAttribute('aria-label', '플로팅 자막 창');
+
+    var banner = fmNode(doc, 'div', 'fm-banner hidden');
+    banner.setAttribute('role', 'alert');
+    banner.setAttribute('aria-live', 'assertive');
+    els.bannerIcon = fmNode(doc, 'span', 'fm-banner-icon', '✋');
+    els.bannerText = fmNode(doc, 'span', 'fm-banner-text', '');
+    banner.appendChild(els.bannerIcon);
+    banner.appendChild(els.bannerText);
+    banner.addEventListener('click', function () { hideFloatingBanner(); });
+    els.banner = banner;
+
+    els.warn = fmNode(doc, 'div', 'fm-warn hidden');
+
+    var bar = fmNode(doc, 'div', 'fm-bar');
+    els.mic = fmNode(doc, 'button', 'fm-btn fm-mic', '🎤 자막 시작');
+    els.mic.type = 'button';
+    els.mic.setAttribute('aria-pressed', 'false');
+    els.mic.title = '자막 시작 / 일시정지 — 메인 창 음성인식을 그대로 켜고 꺼요';
+    els.mic.addEventListener('click', function () { toggleListening(); });
+
+    var stateWrap = fmNode(doc, 'span', 'fm-state');
+    els.dot = fmNode(doc, 'span', 'fm-dot');
+    els.stateText = fmNode(doc, 'span', 'fm-state-text', '마이크 꺼짐');
+    stateWrap.appendChild(els.dot);
+    stateWrap.appendChild(els.stateText);
+
+    els.minus = fmNode(doc, 'button', 'fm-btn fm-size fm-minus', 'A−');
+    els.minus.type = 'button';
+    els.minus.title = '자막 글씨 작게';
+    els.minus.setAttribute('aria-label', '자막 글씨 작게');
+    els.minus.addEventListener('click', function () { stepFloatSize(-1); });
+
+    els.plus = fmNode(doc, 'button', 'fm-btn fm-size fm-plus', 'A+');
+    els.plus.type = 'button';
+    els.plus.title = '자막 글씨 크게';
+    els.plus.setAttribute('aria-label', '자막 글씨 크게');
+    els.plus.addEventListener('click', function () { stepFloatSize(1); });
+
+    els.question = fmNode(doc, 'button', 'fm-btn fm-sig', '✋ 질문 있어요');
+    els.question.type = 'button';
+    els.question.setAttribute('data-signal', 'question');
+    els.question.addEventListener('click', function () { fireSignalData('question', '✋', '잠깐만요 / 질문 있어요'); });
+
+    els.repeat = fmNode(doc, 'button', 'fm-btn fm-sig', '🔁 다시 한 번요');
+    els.repeat.type = 'button';
+    els.repeat.setAttribute('data-signal', 'repeat');
+    els.repeat.addEventListener('click', function () { fireSignalData('repeat', '🔁', '다시 한 번 말씀해 주세요'); });
+
+    els.close = fmNode(doc, 'button', 'fm-btn fm-close', '✕');
+    els.close.type = 'button';
+    els.close.title = '자막 창 닫기 — 자막·기록은 메인 창에 그대로 남아요';
+    els.close.setAttribute('aria-label', '자막 창 닫기');
+    els.close.addEventListener('click', function () { closeFloating(); });
+
+    bar.appendChild(els.mic);
+    bar.appendChild(stateWrap);
+    bar.appendChild(fmNode(doc, 'span', 'fm-gap'));
+    bar.appendChild(els.minus);
+    bar.appendChild(els.plus);
+    bar.appendChild(els.question);
+    bar.appendChild(els.repeat);
+    bar.appendChild(els.close);
+
+    els.caps = fmNode(doc, 'div', 'fm-caps');
+    els.caps.setAttribute('aria-live', 'polite');
+    els.interim = fmNode(doc, 'div', 'fm-interim hidden');
+
+    root.appendChild(banner);
+    root.appendChild(els.warn);
+    root.appendChild(bar);
+    root.appendChild(els.caps);
+    root.appendChild(els.interim);
+    els.root = root;
+    return els;
+  }
+
+  function renderFloatingCaps() {
+    if (!float.els || !float.doc) return;
+    var doc = float.doc;
+    var els = float.els;
+    var items = state.records.slice(-3);
+    els.caps.innerHTML = '';
+    if (!items.length) {
+      els.caps.appendChild(fmNode(doc, 'div', 'fm-empty', wantListening
+        ? '듣는 중… 말씀하시면 여기에 자막이 올라와요.'
+        : '🎤 자막 시작을 누르면 회의 내용이 여기에 바로 올라와요.'));
+      return;
+    }
+    for (var i = 0; i < items.length; i++) {
+      var r = items[i];
+      var line = fmNode(doc, 'div', 'fm-line' +
+        (i < items.length - 1 ? ' old' : '') +
+        (r.kind === 'signal' ? ' is-signal' : ''));
+      line.setAttribute('data-kind', r.kind);
+      var sp = r.speakerId ? speakerById(r.speakerId) : null;
+      var who = sp ? sp.name : (r.speakerName || '');
+      if (who) {
+        var tag = fmNode(doc, 'span', 'fm-tag', who);
+        var c = colorFor(r.speakerId, true);
+        tag.style.color = c;
+        tag.style.background = hexToRgba(c, 0.24);
+        line.appendChild(tag);
+      }
+      var body = r.text;
+      if (r.kind === 'signal') body = (r.icon ? r.icon + ' ' : '') + r.text;
+      else if (r.kind === 'note') body = '필담 · ' + r.text;
+      line.appendChild(fmNode(doc, 'span', 'fm-txt', body));
+      els.caps.appendChild(line);
+    }
+    // 글씨가 커서 위쪽 줄이 잘리면 오래된 줄부터 덜어낸다(잘린 줄이 남지 않게)
+    try {
+      var capsRect = els.caps.getBoundingClientRect();
+      while (els.caps.children.length > 1) {
+        var first = els.caps.firstChild;
+        if (!first || !first.getBoundingClientRect) break;
+        if (first.getBoundingClientRect().top >= capsRect.top - 1) break;
+        els.caps.removeChild(first);
+      }
+    } catch (e) { /* 측정할 수 없는 환경에서는 그대로 둔다 */ }
+  }
+
+  function renderFloatingInterim() {
+    if (!float.els || !float.doc) return;
+    var doc = float.doc;
+    var els = float.els;
+    els.interim.innerHTML = '';
+    if (!interimText) {
+      els.interim.classList.add('hidden');
+      return;
+    }
+    els.interim.classList.remove('hidden');
+    var sp = currentSpeaker();
+    if (sp) {
+      var tag = fmNode(doc, 'span', 'fm-tag', sp.name);
+      var c = colorFor(sp.id, true);
+      tag.style.color = c;
+      tag.style.background = hexToRgba(c, 0.24);
+      els.interim.appendChild(tag);
+    }
+    els.interim.appendChild(fmNode(doc, 'span', 'fm-it', interimText));
+    var caret = fmNode(doc, 'span', 'fm-caret');
+    caret.setAttribute('aria-hidden', 'true');
+    els.interim.appendChild(caret);
+  }
+
+  function syncFloatingMic() {
+    if (!float.els) return;
+    var els = float.els;
+    els.mic.textContent = floatMic.on ? '⏹ 자막 중지' : '🎤 자막 시작';
+    els.mic.classList.toggle('is-on', floatMic.on);
+    els.mic.setAttribute('aria-pressed', floatMic.on ? 'true' : 'false');
+    els.dot.classList.toggle('on', floatMic.mode === 'listening');
+    els.stateText.textContent = floatMic.text;
+  }
+
+  function syncFloating() {
+    if (!isFloatingOpen() || !float.els) return;
+    renderFloatingCaps();
+    renderFloatingInterim();
+    syncFloatingMic();
+  }
+
+  function applyFloatSize() {
+    if (!float.els) return;
+    var idx = Math.max(0, Math.min(FM_SIZES.length - 1, state.miniSize | 0));
+    state.miniSize = idx;
+    float.els.root.style.setProperty('--fm-cap', FM_SIZES[idx] + 'px');
+    float.els.minus.disabled = idx <= 0;
+    float.els.plus.disabled = idx >= FM_SIZES.length - 1;
+  }
+
+  function stepFloatSize(dir) {
+    var next = Math.max(0, Math.min(FM_SIZES.length - 1, (state.miniSize | 0) + dir));
+    if (next === state.miniSize) return;
+    state.miniSize = next;
+    save();
+    applyFloatSize();
+  }
+
+  function showFloatingBanner(kind, icon, label) {
+    if (!isFloatingOpen() || !float.els) return;
+    var els = float.els;
+    els.bannerIcon.textContent = icon;
+    els.bannerText.textContent = label;
+    els.banner.setAttribute('data-kind', kind);
+    els.banner.classList.remove('hidden');
+    clearTimeout(float.bannerTimer);
+    float.bannerTimer = setTimeout(hideFloatingBanner, FM_BANNER_MS);
+  }
+
+  function hideFloatingBanner() {
+    if (!float.els) return;
+    clearTimeout(float.bannerTimer);
+    float.bannerTimer = null;
+    float.els.banner.classList.add('hidden');
+  }
+
+  if (el.floatBtn) el.floatBtn.addEventListener('click', toggleFloating);
 
   /* ────────── 알림음 (Web Audio) ────────── */
   function chime(kind) {
@@ -1325,17 +1824,18 @@
 
   function setMicUI(mode, message) {
     var on = mode === 'listening' || mode === 'starting';
+    var status;
     el.micBtn.classList.toggle('is-on', on);
     el.micBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
     el.micBtn.textContent = on ? '⏹ 자막 중지' : '🎤 자막 시작';
     el.micDot.classList.toggle('on', mode === 'listening');
-    if (message) {
-      el.micStatus.textContent = message;
-      return;
-    }
-    if (mode === 'listening') el.micStatus.textContent = '듣는 중…';
-    else if (mode === 'starting') el.micStatus.textContent = '연결 중…';
-    else el.micStatus.textContent = statusNote || '마이크 꺼짐';
+    if (message) status = message;
+    else if (mode === 'listening') status = '듣는 중…';
+    else if (mode === 'starting') status = '연결 중…';
+    else status = statusNote || '마이크 꺼짐';
+    el.micStatus.textContent = status;
+    floatMic = { on: on, mode: mode, text: status };
+    syncFloatingMic();
   }
 
   function setInterim(text) {
@@ -1348,6 +1848,7 @@
         ? '듣는 중… 말씀하시면 여기에 표시돼요.'
         : '마이크를 켜면 말하는 내용이 여기에 실시간으로 나타나요.';
       el.interim.appendChild(ph);
+      syncFloating();
       return;
     }
     var sp = currentSpeaker();
@@ -1369,6 +1870,7 @@
     caret.className = 'caret';
     caret.setAttribute('aria-hidden', 'true');
     el.interim.appendChild(caret);
+    syncFloating();
   }
 
   function startListening() {
@@ -1436,14 +1938,16 @@
     setMicUI('off');
   }
 
-  el.micBtn.addEventListener('click', function () {
+  function toggleListening() {
     if (!SPEECH) {
       showNotice('이 브라우저에서는 음성 인식을 지원하지 않아요. 크롬이나 엣지 데스크톱에서 열어 주세요. 타자 입력과 신호 버튼은 지금도 그대로 쓸 수 있어요.');
       return;
     }
     if (wantListening) stopListening();
     else startListening();
-  });
+  }
+
+  el.micBtn.addEventListener('click', toggleListening);
 
   /* ────────── 회의록 만들기 · 내보내기 ────────── */
   function buildTranscriptText() {
@@ -1621,7 +2125,14 @@
     getState: function () { return state; },
     buildTranscriptText: buildTranscriptText,
     transcriptFileName: transcriptFileName,
-    addRecord: addRecord
+    addRecord: addRecord,
+    openFloatingCaptions: openFloating,
+    closeFloatingCaptions: closeFloating,
+    getFloating: function () {
+      return { open: isFloatingOpen(), mode: float.mode, size: state.miniSize };
+    },
+    toggleListening: toggleListening,
+    fireSignal: fireSignalData
   };
 })();
 </script>
